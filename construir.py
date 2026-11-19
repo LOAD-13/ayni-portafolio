@@ -91,6 +91,12 @@ CATALOGO = [
          "base (P95 de 185 a 36 ms), un feature flag sin reconstruir la imagen y dos gateways detrás de nginx.",
          "Comparar el P95 antes y después, cambiar el flag y apagar una instancia del gateway."),
     ]),
+    ("15", "noviembre", "Mantenibilidad: modularidad, reusabilidad y testabilidad", [
+        ("Entregable", "Mantenibilidad", "Semana 15/entregables/mantenibilidad.html", "semana-15/mantenibilidad.html",
+         "SonarQube local sobre los cinco servicios, Extract Method (complejidad cognitiva de 14 a 7), una utilidad común "
+         "con sus pruebas, inyección del reloj y del azar, tres pruebas con Mockito sin base de datos y JaCoCo.",
+         "Ver el método antes y después y recorrer los dobles de prueba."),
+    ]),
 ]
 
 # Piezas HTML que son versiones sucesivas de un mismo entregable: comparten identificador y forman un historial.
