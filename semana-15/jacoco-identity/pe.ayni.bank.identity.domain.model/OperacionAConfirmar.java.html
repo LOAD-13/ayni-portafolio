@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OperacionAConfirmar.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">OperacionAConfirmar.java</span></div><h1>OperacionAConfirmar.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * La operacion que el titular confirma con su segundo factor (HU-07). Ver ADR-0031.
+ *
+ * &lt;p&gt;identity no mueve dinero ni sabe de cuentas: solo calcula la huella de lo que el
+ * titular dice que va a hacer y la firma dentro del token. core-banking calcula la misma
+ * huella con lo que llega en la transferencia. La forma canonica es un contrato entre los
+ * dos servicios y las dos suites de pruebas comparten un vector de referencia:
+ * {@code TRANSFERENCIA|&lt;destino sin espacios ni guiones&gt;|&lt;importe con dos decimales&gt;|&lt;moneda&gt;|&lt;clave&gt;}.
+ */
+public record OperacionAConfirmar(String destino, BigDecimal importe, String moneda, UUID clave) {
+
+<span class="fc" id="L23">    public OperacionAConfirmar {</span>
+<span class="fc" id="L24">        Objects.requireNonNull(destino, &quot;El destino es obligatorio.&quot;);</span>
+<span class="fc" id="L25">        Objects.requireNonNull(importe, &quot;El importe es obligatorio.&quot;);</span>
+<span class="fc" id="L26">        Objects.requireNonNull(moneda, &quot;La moneda es obligatoria.&quot;);</span>
+<span class="fc" id="L27">        Objects.requireNonNull(clave, &quot;La clave de idempotencia es obligatoria.&quot;);</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (importe.signum() &lt;= 0) {</span>
+<span class="fc" id="L29">            throw new IllegalArgumentException(&quot;El importe debe ser positivo.&quot;);</span>
+        }
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (!moneda.matches(&quot;^[A-Z]{3}$&quot;)) {</span>
+<span class="fc" id="L32">            throw new IllegalArgumentException(&quot;La moneda debe ser un codigo ISO 4217.&quot;);</span>
+        }
+<span class="fc" id="L34">    }</span>
+
+    public String canonica() {
+<span class="fc" id="L37">        return String.join(&quot;|&quot;, &quot;TRANSFERENCIA&quot;,</span>
+<span class="fc" id="L38">                destino.replaceAll(&quot;[\s-]&quot;, &quot;&quot;),</span>
+<span class="fc" id="L39">                importe.setScale(2, RoundingMode.HALF_EVEN).toPlainString(),</span>
+                moneda,
+<span class="fc" id="L41">                clave.toString());</span>
+    }
+
+    public String huella() {
+        try {
+<span class="fc" id="L46">            byte[] resumen = MessageDigest.getInstance(&quot;SHA-256&quot;)</span>
+<span class="fc" id="L47">                    .digest(canonica().getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L48">            return Base64.getEncoder().encodeToString(resumen);</span>
+<span class="nc" id="L49">        } catch (NoSuchAlgorithmException e) {</span>
+<span class="nc" id="L50">            throw new IllegalStateException(&quot;SHA-256 no disponible en esta JVM.&quot;, e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

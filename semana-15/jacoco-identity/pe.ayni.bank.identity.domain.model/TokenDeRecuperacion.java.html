@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TokenDeRecuperacion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">TokenDeRecuperacion.java</span></div><h1>TokenDeRecuperacion.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Token del enlace de recuperacion de contrasena (HU-21).
+ *
+ * &lt;p&gt;Sigue las mismas reglas que {@link RefreshToken}: el valor en claro solo viaja en el
+ * correo y lo que se persiste es su huella SHA-256. Una base filtrada no entrega enlaces
+ * con los que cambiar contrasenas ajenas.
+ *
+ * &lt;p&gt;Sirve &lt;strong&gt;una sola vez&lt;/strong&gt; y durante &lt;strong&gt;treinta minutos&lt;/strong&gt;. Un
+ * enlace de recuperacion es una llave de la cuenta que queda escrita en una bandeja de
+ * entrada; cuanto menos dure y menos veces abra, menos vale si alguien llega a ese correo.
+ */
+public final class TokenDeRecuperacion {
+
+    /** Vigencia exigida por HU-21. */
+<span class="fc" id="L22">    public static final Duration VIGENCIA = Duration.ofMinutes(30);</span>
+
+    private final UUID id;
+    private final UUID usuarioId;
+    private final String huella;
+    private final Instant emitidoEn;
+    private final Instant expiraEn;
+    private final Instant usadoEn;
+
+    private TokenDeRecuperacion(UUID id, UUID usuarioId, String huella,
+<span class="fc" id="L32">                                Instant emitidoEn, Instant expiraEn, Instant usadoEn) {</span>
+<span class="fc" id="L33">        this.id = Objects.requireNonNull(id);</span>
+<span class="fc" id="L34">        this.usuarioId = Objects.requireNonNull(usuarioId);</span>
+<span class="fc" id="L35">        this.huella = Objects.requireNonNull(huella);</span>
+<span class="fc" id="L36">        this.emitidoEn = Objects.requireNonNull(emitidoEn);</span>
+<span class="fc" id="L37">        this.expiraEn = Objects.requireNonNull(expiraEn);</span>
+<span class="fc" id="L38">        this.usadoEn = usadoEn;</span>
+<span class="fc" id="L39">    }</span>
+
+    public static TokenDeRecuperacion emitir(UUID id, UUID usuarioId, String huella,
+                                             Instant momento) {
+<span class="fc" id="L43">        return new TokenDeRecuperacion(id, usuarioId, huella, momento,</span>
+<span class="fc" id="L44">                momento.plus(VIGENCIA), null);</span>
+    }
+
+    public static TokenDeRecuperacion reconstituir(UUID id, UUID usuarioId, String huella,
+                                                   Instant emitidoEn, Instant expiraEn,
+                                                   Instant usadoEn) {
+<span class="fc" id="L50">        return new TokenDeRecuperacion(id, usuarioId, huella, emitidoEn, expiraEn, usadoEn);</span>
+    }
+
+    /**
+     * Gasta el token.
+     *
+     * @throws EnlaceDeRecuperacionInvalidoException si ya se uso o caduco
+     */
+    public TokenDeRecuperacion usar(Instant momento) {
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (!estaVigente(momento)) {</span>
+<span class="fc" id="L60">            throw new EnlaceDeRecuperacionInvalidoException();</span>
+        }
+<span class="fc" id="L62">        return new TokenDeRecuperacion(id, usuarioId, huella, emitidoEn, expiraEn, momento);</span>
+    }
+
+    public boolean estaVigente(Instant momento) {
+<span class="fc bfc" id="L66" title="All 4 branches covered.">        return usadoEn == null &amp;&amp; momento.isBefore(expiraEn);</span>
+    }
+
+    public UUID id() {
+<span class="fc" id="L70">        return id;</span>
+    }
+
+    public UUID usuarioId() {
+<span class="fc" id="L74">        return usuarioId;</span>
+    }
+
+    public String huella() {
+<span class="fc" id="L78">        return huella;</span>
+    }
+
+    public Instant emitidoEn() {
+<span class="fc" id="L82">        return emitidoEn;</span>
+    }
+
+    public Instant expiraEn() {
+<span class="fc" id="L86">        return expiraEn;</span>
+    }
+
+    public Instant usadoEn() {
+<span class="fc" id="L90">        return usadoEn;</span>
+    }
+
+    @Override
+    public boolean equals(Object otro) {
+<span class="pc bpc" id="L95" title="2 of 4 branches missed.">        return otro instanceof TokenDeRecuperacion token &amp;&amp; id.equals(token.id);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="fc" id="L100">        return id.hashCode();</span>
+    }
+
+    /** Sin la huella: no tiene por que salir en una traza. */
+    @Override
+    public String toString() {
+<span class="pc bpc" id="L106" title="1 of 2 branches missed.">        return &quot;TokenDeRecuperacion[id=&quot; + id + &quot;, usado=&quot; + (usadoEn != null) + &quot;]&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

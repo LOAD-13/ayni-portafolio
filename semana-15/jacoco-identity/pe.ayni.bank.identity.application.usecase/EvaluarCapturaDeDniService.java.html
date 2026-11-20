@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EvaluarCapturaDeDniService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">EvaluarCapturaDeDniService.java</span></div><h1>EvaluarCapturaDeDniService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.time.Clock;
+import java.util.Objects;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import pe.ayni.bank.identity.domain.model.DocumentoKyc;
+import pe.ayni.bank.identity.domain.model.DocumentoNoSubidoException;
+import pe.ayni.bank.identity.domain.model.EvaluacionDeCaptura;
+import pe.ayni.bank.identity.domain.model.KycServiceNoDisponibleException;
+import pe.ayni.bank.identity.domain.model.ObjetoAlmacenado;
+import pe.ayni.bank.identity.domain.model.ResultadoDeCaptura;
+import pe.ayni.bank.identity.domain.model.SolicitudNoExisteException;
+import pe.ayni.bank.identity.domain.model.TipoDeDocumentoKyc;
+import pe.ayni.bank.identity.domain.port.in.EvaluarCapturaDeDniUseCase;
+import pe.ayni.bank.identity.domain.port.in.GestionarFalloDeVerificacionKycUseCase;
+import pe.ayni.bank.identity.domain.port.out.AlmacenDeDocumentosPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeDocumentosKycPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeMetodoSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+import pe.ayni.bank.identity.domain.port.out.VerificadorKycPort;
+
+/**
+ * HU-02 · Evalua la foto de un lado del DNI (escenarios 1 a 5, ADR-0028).
+ *
+ * &lt;p&gt;Sin {@code @Transactional}: la llamada a kyc-service puede tardar hasta 10 s, y no hay
+ * motivo para tener una transaccion de base de datos abierta mientras tanto. Cada escritura
+ * es atomica por si sola.
+ */
+@Service
+public class EvaluarCapturaDeDniService implements EvaluarCapturaDeDniUseCase {
+
+    private static final String TIPO_DESCONOCIDO = &quot;application/octet-stream&quot;;
+
+    private final RepositorioDeSolicitudesPort solicitudes;
+    private final RepositorioDeDocumentosKycPort documentos;
+    private final AlmacenDeDocumentosPort almacen;
+    private final VerificadorKycPort verificador;
+    private final GestionarFalloDeVerificacionKycUseCase fallos;
+    private final Clock reloj;
+    private final RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor;
+    private final RepositorioDeSegundoFactorPort segundosFactores;
+
+    public EvaluarCapturaDeDniService(RepositorioDeSolicitudesPort solicitudes,
+                                      RepositorioDeDocumentosKycPort documentos,
+                                      AlmacenDeDocumentosPort almacen,
+                                      VerificadorKycPort verificador,
+                                      GestionarFalloDeVerificacionKycUseCase fallos,
+                                      Clock reloj) {
+<span class="fc" id="L54">        this(solicitudes, documentos, almacen, verificador, fallos, reloj, null, null);</span>
+<span class="fc" id="L55">    }</span>
+
+    @Autowired
+    @SuppressWarnings(&quot;java:S107&quot;)
+    public EvaluarCapturaDeDniService(RepositorioDeSolicitudesPort solicitudes,
+                                      RepositorioDeDocumentosKycPort documentos,
+                                      AlmacenDeDocumentosPort almacen,
+                                      VerificadorKycPort verificador,
+                                      GestionarFalloDeVerificacionKycUseCase fallos,
+                                      Clock reloj,
+                                      @Autowired(required = false) RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor,
+<span class="fc" id="L66">                                      @Autowired(required = false) RepositorioDeSegundoFactorPort segundosFactores) {</span>
+<span class="fc" id="L67">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L68">        this.documentos = documentos;</span>
+<span class="fc" id="L69">        this.almacen = almacen;</span>
+<span class="fc" id="L70">        this.verificador = verificador;</span>
+<span class="fc" id="L71">        this.fallos = fallos;</span>
+<span class="fc" id="L72">        this.reloj = reloj;</span>
+<span class="fc" id="L73">        this.metodosSegundoFactor = metodosSegundoFactor;</span>
+<span class="fc" id="L74">        this.segundosFactores = segundosFactores;</span>
+<span class="fc" id="L75">    }</span>
+
+    @Override
+    public ResultadoDeCaptura evaluar(UUID solicitudId, TipoDeDocumentoKyc lado, String claveDeObjeto) {
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (lado == TipoDeDocumentoKyc.SELFIE) {</span>
+<span class="fc" id="L80">            throw new IllegalArgumentException(&quot;Solo se evaluan el anverso y el reverso del DNI.&quot;);</span>
+        }
+<span class="fc" id="L82">        UUID titularId = solicitudes.titularDe(solicitudId)</span>
+<span class="fc" id="L83">                .orElseThrow(() -&gt; new SolicitudNoExisteException(</span>
+                        &quot;La solicitud no existe o es un senuelo sin titular.&quot;));
+<span class="fc" id="L85">        GuardiaDeSegundoFactorEnKyc.exigirVerificado(titularId, metodosSegundoFactor, segundosFactores);</span>
+
+        // La clave la firmo GenerarUrlDeSubidaService con este prefijo. Sin esta comprobacion,
+        // cualquiera podria hacer pasar como suya la foto subida para otra solicitud.
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        if (claveDeObjeto == null</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                || !claveDeObjeto.startsWith(&quot;kyc/&quot; + solicitudId + &quot;/&quot; + lado.prefijoDeObjeto())) {</span>
+<span class="fc" id="L91">            throw new DocumentoNoSubidoException(&quot;La foto no corresponde a esta solicitud o a este lado del DNI.&quot;);</span>
+        }
+
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        if (solicitudes.estaEnRevisionManual(solicitudId)) {</span>
+<span class="fc" id="L95">            return ResultadoDeCaptura.enRevisionManual();</span>
+        }
+
+<span class="fc" id="L98">        ObjetoAlmacenado objeto = almacen.describir(claveDeObjeto)</span>
+<span class="fc" id="L99">                .orElseThrow(() -&gt; new DocumentoNoSubidoException(&quot;La foto no se ha subido o ya no esta disponible.&quot;));</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        if (objeto.tamanoBytes() &gt; TipoDeDocumentoKyc.TAMANO_MAXIMO_BYTES) {</span>
+            // La politica de subida ya lo impide; si llega aqui, alguien la esquivo.
+<span class="fc" id="L102">            almacen.eliminar(claveDeObjeto);</span>
+<span class="fc" id="L103">            throw new DocumentoNoSubidoException(&quot;La foto supera el tamano maximo de 5 MB.&quot;);</span>
+        }
+
+        // El hash se calcula ANTES de evaluar: lo que queda registrado es la huella de la
+        // imagen que kyc-service vio, no de lo que haya en el almacen despues.
+<span class="fc" id="L108">        String hash = almacen.calcularHash(claveDeObjeto);</span>
+
+        EvaluacionDeCaptura evaluacion;
+        try {
+<span class="fc" id="L112">            evaluacion = verificador.evaluar(claveDeObjeto, lado);</span>
+<span class="fc" id="L113">        } catch (KycServiceNoDisponibleException e) {</span>
+            // La foto se conserva: el operador que revise el caso la necesita.
+<span class="fc" id="L115">            registrar(solicitudId, lado, claveDeObjeto, hash, objeto);</span>
+<span class="fc" id="L116">            fallos.derivarPorServicioNoDisponible(solicitudId);</span>
+<span class="fc" id="L117">            return ResultadoDeCaptura.diferida();</span>
+<span class="fc" id="L118">        }</span>
+
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        if (evaluacion.aceptada()) {</span>
+<span class="fc" id="L121">            registrar(solicitudId, lado, claveDeObjeto, hash, objeto);</span>
+<span class="fc" id="L122">            return ResultadoDeCaptura.aceptada();</span>
+        }
+
+<span class="fc" id="L125">        almacen.eliminar(claveDeObjeto);</span>
+<span class="fc" id="L126">        return ResultadoDeCaptura.rechazada(evaluacion.motivo(), fallos.registrarFalloDeUsuario(solicitudId, lado));</span>
+    }
+
+    private void registrar(UUID solicitudId, TipoDeDocumentoKyc lado, String claveDeObjeto, String hash,
+                           ObjetoAlmacenado objeto) {
+<span class="fc" id="L131">        documentos.guardar(new DocumentoKyc(</span>
+<span class="fc" id="L132">                UUID.randomUUID(), solicitudId, lado, claveDeObjeto, hash,</span>
+<span class="fc" id="L133">                Objects.requireNonNullElse(objeto.tipoDeContenido(), TIPO_DESCONOCIDO),</span>
+<span class="fc" id="L134">                objeto.tamanoBytes(), reloj.instant()));</span>
+<span class="fc" id="L135">    }</span>
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

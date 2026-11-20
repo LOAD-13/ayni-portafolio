@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EntregarSelfieService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">EntregarSelfieService.java</span></div><h1>EntregarSelfieService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.time.Clock;
+import java.util.Objects;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.DocumentoKyc;
+import pe.ayni.bank.identity.domain.model.DocumentoNoSubidoException;
+import pe.ayni.bank.identity.domain.model.EstadoDelPasoKyc;
+import pe.ayni.bank.identity.domain.model.ObjetoAlmacenado;
+import pe.ayni.bank.identity.domain.model.SolicitudNoExisteException;
+import pe.ayni.bank.identity.domain.model.TipoDeDocumentoKyc;
+import pe.ayni.bank.identity.domain.port.in.EntregarSelfieUseCase;
+import pe.ayni.bank.identity.domain.port.in.GestionarFalloDeVerificacionKycUseCase;
+import pe.ayni.bank.identity.domain.port.out.AlmacenDeDocumentosPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeDocumentosKycPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeMetodoSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+
+/**
+ * Registra la selfie y deja la solicitud en manos de un operador para el cotejo facial.
+ *
+ * &lt;p&gt;Antes, la web subia la selfie y nada mas: ningun servicio la miraba ni aprobaba la
+ * solicitud, asi que en produccion ninguna cuenta podia abrirse. Mientras el cotejo
+ * automatico con kyc-service no este integrado, la decision la toma una persona; la
+ * pantalla ya le promete al solicitante exactamente eso.
+ *
+ * &lt;p&gt;Las mismas garantias que la foto del DNI: la clave tiene que ser de esta solicitud y
+ * de una selfie, el objeto tiene que existir y su hash queda registrado.
+ */
+@Service
+public class EntregarSelfieService implements EntregarSelfieUseCase {
+
+    private static final String TIPO_DESCONOCIDO = &quot;application/octet-stream&quot;;
+
+    private final RepositorioDeSolicitudesPort solicitudes;
+    private final RepositorioDeDocumentosKycPort documentos;
+    private final AlmacenDeDocumentosPort almacen;
+    private final GestionarFalloDeVerificacionKycUseCase fallos;
+    private final Clock reloj;
+    private final RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor;
+    private final RepositorioDeSegundoFactorPort segundosFactores;
+
+    public EntregarSelfieService(RepositorioDeSolicitudesPort solicitudes,
+                                 RepositorioDeDocumentosKycPort documentos,
+                                 AlmacenDeDocumentosPort almacen,
+                                 GestionarFalloDeVerificacionKycUseCase fallos,
+                                 Clock reloj) {
+<span class="fc" id="L54">        this(solicitudes, documentos, almacen, fallos, reloj, null, null);</span>
+<span class="fc" id="L55">    }</span>
+
+    @Autowired
+    public EntregarSelfieService(RepositorioDeSolicitudesPort solicitudes,
+                                 RepositorioDeDocumentosKycPort documentos,
+                                 AlmacenDeDocumentosPort almacen,
+                                 GestionarFalloDeVerificacionKycUseCase fallos,
+                                 Clock reloj,
+                                 @Autowired(required = false) RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor,
+<span class="fc" id="L64">                                 @Autowired(required = false) RepositorioDeSegundoFactorPort segundosFactores) {</span>
+<span class="fc" id="L65">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L66">        this.documentos = documentos;</span>
+<span class="fc" id="L67">        this.almacen = almacen;</span>
+<span class="fc" id="L68">        this.fallos = fallos;</span>
+<span class="fc" id="L69">        this.reloj = reloj;</span>
+<span class="fc" id="L70">        this.metodosSegundoFactor = metodosSegundoFactor;</span>
+<span class="fc" id="L71">        this.segundosFactores = segundosFactores;</span>
+<span class="fc" id="L72">    }</span>
+
+    @Override
+    @Transactional
+    public EstadoDelPasoKyc entregar(UUID solicitudId, String claveDeObjeto) {
+<span class="fc" id="L77">        UUID titularId = solicitudes.titularDe(solicitudId)</span>
+<span class="fc" id="L78">                .orElseThrow(() -&gt; new SolicitudNoExisteException(</span>
+                        &quot;La solicitud no existe o es un senuelo sin titular.&quot;));
+<span class="fc" id="L80">        GuardiaDeSegundoFactorEnKyc.exigirVerificado(titularId, metodosSegundoFactor, segundosFactores);</span>
+
+<span class="fc" id="L82">        String prefijo = &quot;kyc/&quot; + solicitudId + &quot;/&quot; + TipoDeDocumentoKyc.SELFIE.prefijoDeObjeto();</span>
+<span class="pc bpc" id="L83" title="1 of 4 branches missed.">        if (claveDeObjeto == null || !claveDeObjeto.startsWith(prefijo)) {</span>
+<span class="fc" id="L84">            throw new DocumentoNoSubidoException(&quot;La foto no corresponde a la selfie de esta solicitud.&quot;);</span>
+        }
+
+<span class="fc" id="L87">        ObjetoAlmacenado objeto = almacen.describir(claveDeObjeto)</span>
+<span class="fc" id="L88">                .orElseThrow(() -&gt; new DocumentoNoSubidoException(&quot;La selfie no se ha subido o ya no esta disponible.&quot;));</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (objeto.tamanoBytes() &gt; TipoDeDocumentoKyc.TAMANO_MAXIMO_BYTES) {</span>
+<span class="fc" id="L90">            almacen.eliminar(claveDeObjeto);</span>
+<span class="fc" id="L91">            throw new DocumentoNoSubidoException(&quot;La foto supera el tamano maximo de 5 MB.&quot;);</span>
+        }
+
+<span class="fc" id="L94">        documentos.guardar(new DocumentoKyc(</span>
+<span class="fc" id="L95">                UUID.randomUUID(), solicitudId, TipoDeDocumentoKyc.SELFIE, claveDeObjeto,</span>
+<span class="fc" id="L96">                almacen.calcularHash(claveDeObjeto),</span>
+<span class="fc" id="L97">                Objects.requireNonNullElse(objeto.tipoDeContenido(), TIPO_DESCONOCIDO),</span>
+<span class="fc" id="L98">                objeto.tamanoBytes(), reloj.instant()));</span>
+
+<span class="fc" id="L100">        fallos.derivarParaCotejoFacial(solicitudId);</span>
+<span class="fc" id="L101">        return EstadoDelPasoKyc.EN_REVISION_MANUAL;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

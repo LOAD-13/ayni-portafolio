@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificadorDeRecuperacionPorEventos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.messaging</a> &gt; <span class="el_source">NotificadorDeRecuperacionPorEventos.java</span></div><h1>NotificadorDeRecuperacionPorEventos.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.messaging;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.model.CorreoElectronico;
+import pe.ayni.bank.identity.domain.port.out.NotificadorDeRecuperacionPort;
+
+/**
+ * Implementacion provisional de los correos de HU-21 fuera de produccion, con las mismas
+ * cautelas que {@link NotificadorDeSeguridadPorEventos}: solo deja rastro en el log, con el
+ * destinatario enmascarado.
+ *
+ * &lt;p&gt;&lt;strong&gt;El enlace no se escribe nunca&lt;/strong&gt;, tampoco en desarrollo: un log con
+ * enlaces de recuperacion es una lista de llaves de cuentas, y los logs se copian, se
+ * comparten y se pegan en tickets.
+ */
+@Component
+@Profile(&quot;!prod&quot;)
+<span class="fc" id="L22">public class NotificadorDeRecuperacionPorEventos implements NotificadorDeRecuperacionPort {</span>
+
+<span class="fc" id="L24">    private static final Logger log = LoggerFactory.getLogger(NotificadorDeRecuperacionPorEventos.class);</span>
+
+    @Override
+    public void enviarEnlaceDeRecuperacion(CorreoElectronico correo, String tokenEnClaro) {
+<span class="fc" id="L28">        anotar(&quot;RECUPERACION&quot;, correo);</span>
+<span class="fc" id="L29">    }</span>
+
+    @Override
+    public void avisarContrasenaCambiada(CorreoElectronico correo) {
+<span class="fc" id="L33">        anotar(&quot;CONTRASENA_CAMBIADA&quot;, correo);</span>
+<span class="fc" id="L34">    }</span>
+
+    private void anotar(String plantilla, CorreoElectronico correo) {
+<span class="pc bpc" id="L37" title="1 of 2 branches missed.">        if (log.isInfoEnabled()) {</span>
+<span class="fc" id="L38">            log.info(&quot;Pendiente de publicar por outbox: plantilla={} destinatario={}&quot;,</span>
+<span class="fc" id="L39">                    plantilla, correo.enmascarado());</span>
+        }
+<span class="fc" id="L41">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

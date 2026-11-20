@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DatosDelDni.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">DatosDelDni.java</span></div><h1>DatosDelDni.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.text.Normalizer;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/**
+ * Los datos impresos en un DNI peruano, leidos por OCR o confirmados por su titular.
+ *
+ * &lt;p&gt;El numero son exactamente ocho digitos (criterio de aceptacion de HU-02). La fecha de
+ * emision puede faltar: el MRZ no la trae y el OCR del anverso no siempre la encuentra.
+ *
+ * &lt;p&gt;Todo es dato personal (Ley N.o 29733): {@link #toString()} no devuelve ninguno.
+ */
+public record DatosDelDni(String numero, String nombres, String apellidos,
+                          LocalDate fechaNacimiento, String sexo, LocalDate fechaEmision) {
+
+<span class="fc" id="L22">    private static final Pattern OCHO_DIGITOS = Pattern.compile(&quot;^\\d{8}$&quot;);</span>
+<span class="fc" id="L23">    private static final Pattern MARCAS_DIACRITICAS = Pattern.compile(&quot;\\p{M}&quot;);</span>
+
+    /** Los mismos topes que {@link IdentidadDeclarada} y que la tabla {@code lectura_dni}. */
+    private static final int MAXIMO_NOMBRES = 80;
+    private static final int MAXIMO_APELLIDOS = 120;
+
+<span class="fc" id="L29">    public DatosDelDni {</span>
+<span class="pc bpc" id="L30" title="1 of 4 branches missed.">        if (numero == null || !OCHO_DIGITOS.matcher(numero.trim()).matches()) {</span>
+<span class="fc" id="L31">            throw new IllegalArgumentException(&quot;El numero de DNI debe tener ocho digitos.&quot;);</span>
+        }
+<span class="fc" id="L33">        numero = numero.trim();</span>
+<span class="fc" id="L34">        nombres = obligatorio(nombres, &quot;nombres&quot;, MAXIMO_NOMBRES);</span>
+<span class="fc" id="L35">        apellidos = obligatorio(apellidos, &quot;apellidos&quot;, MAXIMO_APELLIDOS);</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">        if (fechaNacimiento == null) {</span>
+<span class="nc" id="L37">            throw new IllegalArgumentException(&quot;La fecha de nacimiento es obligatoria.&quot;);</span>
+        }
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">        sexo = sexo == null ? &quot;&quot; : sexo.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L40" title="All 4 branches covered.">        if (!sexo.equals(&quot;M&quot;) &amp;&amp; !sexo.equals(&quot;F&quot;)) {</span>
+<span class="fc" id="L41">            throw new IllegalArgumentException(&quot;El sexo debe ser M o F.&quot;);</span>
+        }
+<span class="fc bfc" id="L43" title="All 4 branches covered.">        if (fechaEmision != null &amp;&amp; fechaEmision.isBefore(fechaNacimiento)) {</span>
+<span class="fc" id="L44">            throw new IllegalArgumentException(&quot;La fecha de emision no puede ser anterior al nacimiento.&quot;);</span>
+        }
+<span class="fc" id="L46">    }</span>
+
+    /**
+     * Si estos datos corresponden a lo que la persona declaro en el paso 1 (ADR-0009).
+     *
+     * &lt;p&gt;Los nombres se comparan sin tildes, sin distinguir mayusculas y con los espacios
+     * colapsados: el DNI imprime «QUISPE MAMANI» y la persona escribe «Quispe Mamani», y
+     * eso no es una discrepancia de identidad.
+     */
+    public boolean coincideCon(DatosDeclarados declarados) {
+<span class="fc" id="L56">        Objects.requireNonNull(declarados, &quot;Faltan los datos declarados.&quot;);</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        return declarados.tipoDocumento() == TipoDocumento.DNI</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">                &amp;&amp; numero.equals(declarados.numeroDocumento())</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">                &amp;&amp; fechaNacimiento.equals(declarados.fechaNacimiento())</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">                &amp;&amp; contieneCadaPalabra(nombres, declarados.nombres())</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">                &amp;&amp; contieneCadaPalabra(apellidos, declarados.apellidos());</span>
+    }
+
+    /**
+     * Cada palabra declarada aparece en el documento. Quien se registra como «Joaquin» y en
+     * el DNI figura «JOAQUIN ALFONSO» es la misma persona; una palabra que el DNI no tiene
+     * («Joaquina», «Alberto») sigue sin coincidir. Numero y fecha de nacimiento, que son los
+     * que identifican, se comparan exactos.
+     */
+    private static boolean contieneCadaPalabra(String delDocumento, String declarado) {
+<span class="fc" id="L71">        Set&lt;String&gt; palabras = Set.of(normalizar(delDocumento).split(&quot; &quot;));</span>
+<span class="fc" id="L72">        String normalizado = normalizar(declarado);</span>
+<span class="pc bpc" id="L73" title="1 of 4 branches missed.">        return !normalizado.isEmpty() &amp;&amp; Arrays.stream(normalizado.split(&quot; &quot;)).allMatch(palabras::contains);</span>
+    }
+
+    /**
+     * Si la persona cambio algo que el MRZ ya habia comprobado con sus digitos verificadores.
+     *
+     * &lt;p&gt;El numero y la fecha de nacimiento de una lectura fiable no se equivocan por un
+     * reflejo: si el titular los cambia, no esta corrigiendo al OCR, esta contradiciendo al
+     * documento.
+     */
+    public boolean contradiceLoVerificadoEn(DatosDelDni leidos) {
+<span class="pc bpc" id="L84" title="1 of 4 branches missed.">        return !numero.equals(leidos.numero) || !fechaNacimiento.equals(leidos.fechaNacimiento);</span>
+    }
+
+    /** Si es distinto de lo leido, sin contar mayusculas, tildes ni espacios. */
+    public boolean difiereDe(DatosDelDni otros) {
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">        return !numero.equals(otros.numero)</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">                || !normalizar(nombres).equals(normalizar(otros.nombres))</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">                || !normalizar(apellidos).equals(normalizar(otros.apellidos))</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">                || !fechaNacimiento.equals(otros.fechaNacimiento)</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">                || !sexo.equals(otros.sexo)</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">                || !Objects.equals(fechaEmision, otros.fechaEmision);</span>
+    }
+
+    public String ultimos4() {
+<span class="fc" id="L98">        return numero.substring(4);</span>
+    }
+
+    /** Apto para pantalla y para log: {@code ****5678}. */
+    public String numeroEnmascarado() {
+<span class="fc" id="L103">        return &quot;****&quot; + ultimos4();</span>
+    }
+
+    private static String obligatorio(String valor, String campo, int maximo) {
+<span class="pc bpc" id="L107" title="2 of 4 branches missed.">        if (valor == null || valor.isBlank()) {</span>
+<span class="nc" id="L108">            throw new IllegalArgumentException(&quot;El campo &quot; + campo + &quot; es obligatorio.&quot;);</span>
+        }
+<span class="fc" id="L110">        String limpio = valor.trim().replaceAll(&quot;\\s+&quot;, &quot; &quot;);</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">        if (limpio.length() &gt; maximo) {</span>
+<span class="nc" id="L112">            throw new IllegalArgumentException(&quot;El campo &quot; + campo + &quot; supera los &quot; + maximo + &quot; caracteres.&quot;);</span>
+        }
+<span class="fc" id="L114">        return limpio;</span>
+    }
+
+    static String normalizar(String texto) {
+<span class="fc" id="L118">        String sinTildes = MARCAS_DIACRITICAS.matcher(Normalizer.normalize(texto, Normalizer.Form.NFD))</span>
+<span class="fc" id="L119">                .replaceAll(&quot;&quot;);</span>
+<span class="fc" id="L120">        return sinTildes.trim().replaceAll(&quot;\\s+&quot;, &quot; &quot;).toUpperCase(Locale.ROOT);</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="fc" id="L125">        return &quot;DatosDelDni[numero=&quot; + numeroEnmascarado() + &quot;, resto=oculto]&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

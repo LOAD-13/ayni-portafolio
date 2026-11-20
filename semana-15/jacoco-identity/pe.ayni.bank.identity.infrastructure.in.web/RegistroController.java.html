@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegistroController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.in.web</a> &gt; <span class="el_source">RegistroController.java</span></div><h1>RegistroController.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.in.web;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import pe.ayni.bank.identity.domain.model.ComandoDeRegistro;
+import pe.ayni.bank.identity.domain.model.ResultadoDeRegistro;
+import pe.ayni.bank.identity.domain.port.in.RegistrarVisitanteUseCase;
+
+/** HU-01 · Registro de usuario. Implementa {@code contracts/identity-service.openapi.yaml}. */
+@RestController
+@RequestMapping(&quot;/api/v1/registro&quot;)
+public class RegistroController {
+
+    private final RegistrarVisitanteUseCase registrarVisitante;
+
+<span class="fc" id="L22">    public RegistroController(RegistrarVisitanteUseCase registrarVisitante) {</span>
+<span class="fc" id="L23">        this.registrarVisitante = registrarVisitante;</span>
+<span class="fc" id="L24">    }</span>
+
+    /**
+     * 202 y no 201 porque el alta no termina aqui: el usuario existe pero no puede operar
+     * hasta superar la verificacion de identidad. Un 201 afirmaria que el recurso esta
+     * completo y listo, y no lo esta.
+     */
+    @PostMapping
+    public ResponseEntity&lt;RespuestaDeRegistroDto&gt; registrar(
+            @Valid @RequestBody SolicitudDeRegistroDto solicitud) {
+
+<span class="fc" id="L35">        ResultadoDeRegistro resultado = registrarVisitante.registrar(new ComandoDeRegistro(</span>
+<span class="fc" id="L36">                solicitud.nombres(),</span>
+<span class="fc" id="L37">                solicitud.apellidos(),</span>
+<span class="fc" id="L38">                solicitud.tipoDocumento(),</span>
+<span class="fc" id="L39">                solicitud.numeroDocumento(),</span>
+<span class="fc" id="L40">                solicitud.fechaNacimiento(),</span>
+<span class="fc" id="L41">                solicitud.correo(),</span>
+<span class="fc" id="L42">                solicitud.celular(),</span>
+<span class="fc" id="L43">                solicitud.contrasena(),</span>
+<span class="fc" id="L44">                solicitud.aceptaTerminos()));</span>
+
+<span class="fc" id="L46">        return ResponseEntity.status(HttpStatus.ACCEPTED)</span>
+<span class="fc" id="L47">                .body(RespuestaDeRegistroDto.desde(resultado));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

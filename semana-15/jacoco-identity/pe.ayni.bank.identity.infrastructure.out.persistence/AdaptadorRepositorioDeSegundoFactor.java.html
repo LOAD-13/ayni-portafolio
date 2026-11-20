@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdaptadorRepositorioDeSegundoFactor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.persistence</a> &gt; <span class="el_source">AdaptadorRepositorioDeSegundoFactor.java</span></div><h1>AdaptadorRepositorioDeSegundoFactor.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.persistence;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.stereotype.Repository;
+
+import pe.ayni.bank.identity.domain.model.SecretoTotp;
+import pe.ayni.bank.identity.domain.model.SegundoFactor;
+import pe.ayni.bank.identity.domain.port.out.CifradorDeDatosPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSegundoFactorPort;
+
+/**
+ * Implementa {@link RepositorioDeSegundoFactorPort} sobre JPA.
+ *
+ * &lt;p&gt;El cifrado del secreto ocurre aqui: el dominio razona sobre el secreto TOTP, no sobre
+ * su criptograma. Que este cifrado en reposo es una decision de infraestructura.
+ */
+@Repository
+public class AdaptadorRepositorioDeSegundoFactor implements RepositorioDeSegundoFactorPort {
+
+    private final SegundoFactorJpaRepository repositorio;
+    private final CifradorDeDatosPort cifrador;
+
+    AdaptadorRepositorioDeSegundoFactor(SegundoFactorJpaRepository repositorio,
+<span class="fc" id="L26">                                        CifradorDeDatosPort cifrador) {</span>
+<span class="fc" id="L27">        this.repositorio = repositorio;</span>
+<span class="fc" id="L28">        this.cifrador = cifrador;</span>
+<span class="fc" id="L29">    }</span>
+
+    @Override
+    public Optional&lt;SegundoFactor&gt; buscarPorUsuario(UUID usuarioId) {
+<span class="fc" id="L33">        return repositorio.findById(usuarioId).map(fila -&gt; SegundoFactor.reconstituir(</span>
+<span class="fc" id="L34">                fila.getUsuarioId(),</span>
+<span class="fc" id="L35">                new SecretoTotp(cifrador.descifrar(fila.getSecreto())),</span>
+<span class="fc" id="L36">                fila.getCreadoEn(),</span>
+<span class="fc" id="L37">                fila.getConfirmadoEn()));</span>
+    }
+
+    @Override
+    public SegundoFactor guardar(SegundoFactor segundoFactor) {
+<span class="fc" id="L42">        repositorio.save(new SegundoFactorEntity(</span>
+<span class="fc" id="L43">                segundoFactor.usuarioId(),</span>
+<span class="fc" id="L44">                cifrador.cifrar(segundoFactor.secreto().valor()),</span>
+<span class="fc" id="L45">                segundoFactor.creadoEn(),</span>
+<span class="fc" id="L46">                segundoFactor.confirmadoEn()));</span>
+
+<span class="fc" id="L48">        return segundoFactor;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

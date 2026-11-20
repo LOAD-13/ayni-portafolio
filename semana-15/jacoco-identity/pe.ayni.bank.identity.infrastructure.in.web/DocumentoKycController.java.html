@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DocumentoKycController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.in.web</a> &gt; <span class="el_source">DocumentoKycController.java</span></div><h1>DocumentoKycController.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.in.web;
+
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import pe.ayni.bank.identity.domain.model.SolicitudNoExisteException;
+import pe.ayni.bank.identity.domain.model.TipoDeDocumentoKyc;
+import pe.ayni.bank.identity.domain.model.UrlDeSubida;
+import pe.ayni.bank.identity.domain.port.in.ConfirmarDatosDelDniUseCase;
+import pe.ayni.bank.identity.domain.port.in.EntregarSelfieUseCase;
+import pe.ayni.bank.identity.domain.port.in.EvaluarCapturaDeDniUseCase;
+import pe.ayni.bank.identity.domain.port.in.ExtraerDatosDelDniUseCase;
+import pe.ayni.bank.identity.domain.port.in.GenerarUrlDeSubidaUseCase;
+
+/**
+ * HU-02 · Verificacion del DNI. El navegador sube cada foto directamente a MinIO con el
+ * formulario que firma este controlador; la imagen nunca atraviesa este servicio (ver
+ * diseno-base.md §3.4-3.5 y §4.1).
+ *
+ * &lt;p&gt;El flujo: pedir el formulario de subida → subir → pedir la evaluacion de la foto, para
+ * el anverso y para el reverso → pedir la lectura de los datos → confirmarlos. Todos los
+ * resultados de negocio (aceptado, rechazado, en revision) responden 200 con un {@code estado}:
+ * no son errores, son pasos del flujo. Ver ADR-0028.
+ */
+@RestController
+@RequestMapping(&quot;/api/v1/solicitudes&quot;)
+public class DocumentoKycController {
+
+    private final GenerarUrlDeSubidaUseCase generarUrlDeSubida;
+    private final EvaluarCapturaDeDniUseCase evaluarCaptura;
+    private final ExtraerDatosDelDniUseCase extraerDatos;
+    private final ConfirmarDatosDelDniUseCase confirmarDatos;
+    private final EntregarSelfieUseCase entregarSelfie;
+
+    public DocumentoKycController(GenerarUrlDeSubidaUseCase generarUrlDeSubida,
+                                  EvaluarCapturaDeDniUseCase evaluarCaptura,
+                                  ExtraerDatosDelDniUseCase extraerDatos,
+                                  ConfirmarDatosDelDniUseCase confirmarDatos,
+<span class="fc" id="L49">                                  EntregarSelfieUseCase entregarSelfie) {</span>
+<span class="fc" id="L50">        this.generarUrlDeSubida = generarUrlDeSubida;</span>
+<span class="fc" id="L51">        this.evaluarCaptura = evaluarCaptura;</span>
+<span class="fc" id="L52">        this.extraerDatos = extraerDatos;</span>
+<span class="fc" id="L53">        this.confirmarDatos = confirmarDatos;</span>
+<span class="fc" id="L54">        this.entregarSelfie = entregarSelfie;</span>
+<span class="fc" id="L55">    }</span>
+
+    @PostMapping(&quot;/{solicitudId}/documentos/url-de-subida&quot;)
+    public ResponseEntity&lt;UrlDeSubidaDto&gt; obtenerUrlDeSubida(
+            @PathVariable UUID solicitudId,
+            @Valid @RequestBody SolicitudDeUrlDeSubidaDto solicitud) {
+
+<span class="fc" id="L62">        UrlDeSubida resultado = generarUrlDeSubida.generar(</span>
+                solicitudId,
+<span class="fc" id="L64">                TipoDeDocumentoKyc.valueOf(solicitud.tipoDocumento()),</span>
+<span class="fc" id="L65">                solicitud.extension());</span>
+
+<span class="fc" id="L67">        return ResponseEntity.ok(UrlDeSubidaDto.desde(resultado));</span>
+    }
+
+    /** Escenarios 1 a 5: se acepta, se rechaza con el motivo, se deriva o se difiere. */
+    @PostMapping(&quot;/{solicitudId}/documentos&quot;)
+    public ResponseEntity&lt;ResultadoDeCapturaDto&gt; evaluarCaptura(
+            @PathVariable UUID solicitudId,
+            @Valid @RequestBody SolicitudDeEvaluacionDto solicitud) {
+
+<span class="fc" id="L76">        return ResponseEntity.ok(ResultadoDeCapturaDto.desde(evaluarCaptura.evaluar(</span>
+<span class="fc" id="L77">                solicitudId, TipoDeDocumentoKyc.valueOf(solicitud.tipoDocumento()), solicitud.claveDeObjeto())));</span>
+    }
+
+    @PostMapping(&quot;/{solicitudId}/documentos/extraccion&quot;)
+    public ResponseEntity&lt;ResultadoDeExtraccionDto&gt; extraerDatos(@PathVariable UUID solicitudId) {
+<span class="fc" id="L82">        return ResponseEntity.ok(ResultadoDeExtraccionDto.desde(extraerDatos.extraer(solicitudId)));</span>
+    }
+
+    @PostMapping(&quot;/{solicitudId}/identidad/confirmacion&quot;)
+    public ResponseEntity&lt;EstadoDelPasoDto&gt; confirmarDatos(
+            @PathVariable UUID solicitudId,
+            @Valid @RequestBody SolicitudDeConfirmacionDto solicitud) {
+
+<span class="fc" id="L90">        return ResponseEntity.ok(new EstadoDelPasoDto(</span>
+<span class="fc" id="L91">                confirmarDatos.confirmar(solicitudId, solicitud.aDominio()).name()));</span>
+    }
+
+    /** HU-03: la selfie ya esta en el almacen; pasa a un operador para el cotejo facial. */
+    @PostMapping(&quot;/{solicitudId}/selfie&quot;)
+    public ResponseEntity&lt;EstadoDelPasoDto&gt; entregarSelfie(
+            @PathVariable UUID solicitudId,
+            @Valid @RequestBody SolicitudDeSelfieDto solicitud) {
+
+<span class="fc" id="L100">        return ResponseEntity.ok(new EstadoDelPasoDto(</span>
+<span class="fc" id="L101">                entregarSelfie.entregar(solicitudId, solicitud.claveDeObjeto()).name()));</span>
+    }
+
+    @ExceptionHandler(SolicitudNoExisteException.class)
+    public ProblemDetail alNoExistirLaSolicitud(SolicitudNoExisteException excepcion) {
+<span class="fc" id="L106">        ProblemDetail problema = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);</span>
+<span class="fc" id="L107">        problema.setTitle(&quot;La solicitud no existe&quot;);</span>
+<span class="fc" id="L108">        problema.setDetail(excepcion.getMessage());</span>
+<span class="fc" id="L109">        return problema;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

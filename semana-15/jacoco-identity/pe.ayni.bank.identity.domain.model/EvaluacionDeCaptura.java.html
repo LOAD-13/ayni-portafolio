@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EvaluacionDeCaptura.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">EvaluacionDeCaptura.java</span></div><h1>EvaluacionDeCaptura.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.util.Objects;
+
+/** Lo que dice kyc-service de una foto: si se acepta y, si no, por que. */
+public record EvaluacionDeCaptura(boolean aceptada, MotivoDeRechazoDeCaptura motivo) {
+
+<span class="fc" id="L8">    public EvaluacionDeCaptura {</span>
+<span class="pc bpc" id="L9" title="1 of 4 branches missed.">        if (aceptada &amp;&amp; motivo != null) {</span>
+<span class="nc" id="L10">            throw new IllegalArgumentException(&quot;Una captura aceptada no tiene motivo de rechazo.&quot;);</span>
+        }
+<span class="fc bfc" id="L12" title="All 2 branches covered.">        if (!aceptada) {</span>
+<span class="fc" id="L13">            Objects.requireNonNull(motivo, &quot;Una captura rechazada necesita un motivo.&quot;);</span>
+        }
+<span class="fc" id="L15">    }</span>
+
+    public static EvaluacionDeCaptura aprobada() {
+<span class="fc" id="L18">        return new EvaluacionDeCaptura(true, null);</span>
+    }
+
+    public static EvaluacionDeCaptura rechazada(MotivoDeRechazoDeCaptura motivo) {
+<span class="fc" id="L22">        return new EvaluacionDeCaptura(false, motivo);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

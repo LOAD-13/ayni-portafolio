@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GenerarDesafioCodigoService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">GenerarDesafioCodigoService.java</span></div><h1>GenerarDesafioCodigoService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.UUID;
+import java.util.random.RandomGenerator;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.DesafioPorCodigo;
+import pe.ayni.bank.identity.domain.model.ResultadoGeneracionDesafio;
+import pe.ayni.bank.identity.domain.model.TipoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.model.Usuario;
+import pe.ayni.bank.identity.domain.port.in.GenerarDesafioCodigoUseCase;
+import pe.ayni.bank.identity.domain.port.out.NotificadorDeSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeDesafioPorCodigoPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeUsuariosPort;
+
+/**
+ * Caso de uso de aplicación que genera un código OTP de 6 dígitos con hash SHA-256 (HU-22 / AYNI-128).
+ */
+@Service
+public class GenerarDesafioCodigoService implements GenerarDesafioCodigoUseCase {
+
+    private final RepositorioDeDesafioPorCodigoPort repositorioDesafio;
+    private final RepositorioDeUsuariosPort repositorioUsuarios;
+    private final NotificadorDeSegundoFactorPort notificador;
+    private final Clock reloj;
+    private final RepositorioDeSolicitudesPort solicitudes;
+    private final RandomGenerator aleatorio;
+
+    @Autowired
+    public GenerarDesafioCodigoService(RepositorioDeDesafioPorCodigoPort repositorioDesafio,
+                                       RepositorioDeUsuariosPort repositorioUsuarios,
+                                       NotificadorDeSegundoFactorPort notificador,
+                                       Clock reloj,
+                                       RandomGenerator aleatorio,
+<span class="fc" id="L45">                                       @Autowired(required = false) RepositorioDeSolicitudesPort solicitudes) {</span>
+<span class="fc" id="L46">        this.repositorioDesafio = repositorioDesafio;</span>
+<span class="fc" id="L47">        this.repositorioUsuarios = repositorioUsuarios;</span>
+<span class="fc" id="L48">        this.notificador = notificador;</span>
+<span class="fc" id="L49">        this.reloj = reloj;</span>
+<span class="fc" id="L50">        this.aleatorio = aleatorio;</span>
+<span class="fc" id="L51">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L52">    }</span>
+
+    @Override
+    @Transactional
+    public ResultadoGeneracionDesafio generar(UUID usuarioId, TipoDeSegundoFactor tipoFactor) {
+<span class="fc" id="L57">        TitularDeLaSolicitud titular = TitularDeLaSolicitud.de(usuarioId, solicitudes, repositorioUsuarios);</span>
+<span class="fc" id="L58">        UUID usuarioIdReal = titular.usuarioId();</span>
+<span class="fc" id="L59">        String codigo6Digitos = String.format(&quot;%06d&quot;, aleatorio.nextInt(1_000_000));</span>
+<span class="fc" id="L60">        String hashSha256 = calcularHashSha256(usuarioIdReal, codigo6Digitos);</span>
+
+<span class="fc" id="L62">        Instant ahora = reloj.instant();</span>
+
+        // OWASP A04 / ADR-0008 (Antienumeración): si se solicita reenviar/generar código sobre
+        // una solicitud señuelo (sin titular), devolver un desafío efímero indistinguible sin fallar con 500.
+<span class="pc bpc" id="L66" title="1 of 4 branches missed.">        if (titular.senuelo() &amp;&amp; tipoFactor != TipoDeSegundoFactor.APP_AUTENTICADORA) {</span>
+<span class="fc" id="L67">            DesafioPorCodigo desafioSenuelo = DesafioPorCodigo.generar(</span>
+<span class="fc" id="L68">                    UUID.randomUUID(), usuarioId, tipoFactor, hashSha256, ahora);</span>
+<span class="fc" id="L69">            return new ResultadoGeneracionDesafio(desafioSenuelo, codigo6Digitos);</span>
+        }
+
+        // Invalidar desafíos pendientes anteriores para este usuario y tipo de factor
+<span class="fc" id="L73">        repositorioDesafio.buscarUltimoPendiente(usuarioIdReal, tipoFactor)</span>
+<span class="pc bpc" id="L74" title="1 of 4 branches missed.">                .filter(d -&gt; !d.estaVerificado() &amp;&amp; !d.estaExpirado(ahora))</span>
+<span class="fc" id="L75">                .ifPresent(anterior -&gt; repositorioDesafio.guardar(anterior.invalidar()));</span>
+
+<span class="fc" id="L77">        DesafioPorCodigo nuevoDesafio = DesafioPorCodigo.generar(</span>
+<span class="fc" id="L78">                UUID.randomUUID(), usuarioIdReal, tipoFactor, hashSha256, ahora);</span>
+
+<span class="fc" id="L80">        DesafioPorCodigo guardado = repositorioDesafio.guardar(nuevoDesafio);</span>
+<span class="fc" id="L81">        despacharSiCorresponde(usuarioIdReal, tipoFactor, codigo6Digitos);</span>
+
+<span class="fc" id="L83">        return new ResultadoGeneracionDesafio(guardado, codigo6Digitos);</span>
+    }
+
+    /**
+     * APP_AUTENTICADORA no se despacha: el codigo lo genera la app fuera de linea a partir
+     * del secreto TOTP, no algo que este servicio produzca y deba entregar.
+     */
+    private void despacharSiCorresponde(UUID usuarioId, TipoDeSegundoFactor tipoFactor, String codigo) {
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (tipoFactor == TipoDeSegundoFactor.APP_AUTENTICADORA) {</span>
+<span class="fc" id="L92">            return;</span>
+        }
+
+<span class="fc" id="L95">        Usuario usuario = repositorioUsuarios.buscarPorId(usuarioId).orElseThrow();</span>
+<span class="pc bpc" id="L96" title="1 of 3 branches missed.">        switch (tipoFactor) {</span>
+<span class="fc" id="L97">            case CORREO_ELECTRONICO -&gt; notificador.enviarCodigoPorCorreo(usuario.correo(), codigo);</span>
+<span class="fc" id="L98">            case SMS -&gt; notificador.enviarCodigoPorSms(usuario.celular(), codigo);</span>
+<span class="nc" id="L99">            default -&gt; throw new IllegalStateException(&quot;Tipo de factor sin canal de despacho: &quot; + tipoFactor);</span>
+        }
+<span class="fc" id="L101">    }</span>
+
+    public static String calcularHashSha256(UUID usuarioId, String texto) {
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        String textoConSalt = (usuarioId != null ? usuarioId.toString() : &quot;&quot;) + &quot;:&quot; + texto;</span>
+<span class="fc" id="L105">        return calcularHashSha256(textoConSalt);</span>
+    }
+
+    public static String calcularHashSha256(String texto) {
+        try {
+<span class="fc" id="L110">            MessageDigest digest = MessageDigest.getInstance(&quot;SHA-256&quot;);</span>
+<span class="fc" id="L111">            byte[] hashBytes = digest.digest(texto.getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L112">            return HexFormat.of().formatHex(hashBytes);</span>
+<span class="nc" id="L113">        } catch (NoSuchAlgorithmException e) {</span>
+<span class="nc" id="L114">            throw new IllegalStateException(&quot;No se pudo calcular hash SHA-256&quot;, e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

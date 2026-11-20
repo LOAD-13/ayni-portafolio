@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConfirmarDatosDelDniService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">ConfirmarDatosDelDniService.java</span></div><h1>ConfirmarDatosDelDniService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.CapturasIncompletasException;
+import pe.ayni.bank.identity.domain.model.DatosConfirmados;
+import pe.ayni.bank.identity.domain.model.DatosDelDni;
+import pe.ayni.bank.identity.domain.model.EstadoDelPasoKyc;
+import pe.ayni.bank.identity.domain.model.FuenteDeLectura;
+import pe.ayni.bank.identity.domain.model.LecturaDelDni;
+import pe.ayni.bank.identity.domain.model.SolicitudNoExisteException;
+import pe.ayni.bank.identity.domain.port.in.ConfirmarDatosDelDniUseCase;
+import pe.ayni.bank.identity.domain.port.in.GestionarFalloDeVerificacionKycUseCase;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeDocumentosKycPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeMetodoSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+
+/**
+ * HU-02 · El titular confirma o corrige lo que leyo el OCR (ADR-0009, ADR-0028).
+ *
+ * &lt;p&gt;Pasa a revision manual en dos casos:
+ *
+ * &lt;ul&gt;
+ *   &lt;li&gt;lo confirmado no coincide con lo declarado en el paso 1;
+ *   &lt;li&gt;el titular cambia el numero o la fecha de nacimiento de una lectura del MRZ con sus
+ *       digitos verificadores validos. Esos dos campos no se leen mal por un reflejo: si la
+ *       persona los cambia, no corrige al OCR, contradice al documento.
+ * &lt;/ul&gt;
+ *
+ * &lt;p&gt;Lo confirmado se guarda siempre, tambien si se deriva: el operador necesita ver lo que
+ * leyo la maquina, lo que escribio la persona y lo que declaro al registrarse.
+ */
+@Service
+public class ConfirmarDatosDelDniService implements ConfirmarDatosDelDniUseCase {
+
+<span class="fc" id="L43">    private static final Logger log = LoggerFactory.getLogger(ConfirmarDatosDelDniService.class);</span>
+
+    private final RepositorioDeSolicitudesPort solicitudes;
+    private final RepositorioDeDocumentosKycPort documentos;
+    private final GestionarFalloDeVerificacionKycUseCase fallos;
+    private final RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor;
+    private final RepositorioDeSegundoFactorPort segundosFactores;
+
+    public ConfirmarDatosDelDniService(RepositorioDeSolicitudesPort solicitudes,
+                                       RepositorioDeDocumentosKycPort documentos,
+                                       GestionarFalloDeVerificacionKycUseCase fallos) {
+<span class="fc" id="L54">        this(solicitudes, documentos, fallos, null, null);</span>
+<span class="fc" id="L55">    }</span>
+
+    @Autowired
+    public ConfirmarDatosDelDniService(RepositorioDeSolicitudesPort solicitudes,
+                                       RepositorioDeDocumentosKycPort documentos,
+                                       GestionarFalloDeVerificacionKycUseCase fallos,
+                                       @Autowired(required = false) RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor,
+<span class="fc" id="L62">                                       @Autowired(required = false) RepositorioDeSegundoFactorPort segundosFactores) {</span>
+<span class="fc" id="L63">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L64">        this.documentos = documentos;</span>
+<span class="fc" id="L65">        this.fallos = fallos;</span>
+<span class="fc" id="L66">        this.metodosSegundoFactor = metodosSegundoFactor;</span>
+<span class="fc" id="L67">        this.segundosFactores = segundosFactores;</span>
+<span class="fc" id="L68">    }</span>
+
+    @Override
+    @Transactional
+    public EstadoDelPasoKyc confirmar(UUID solicitudId, DatosConfirmados confirmados) {
+<span class="fc" id="L73">        UUID titularId = solicitudes.titularDe(solicitudId)</span>
+<span class="fc" id="L74">                .orElseThrow(() -&gt; new SolicitudNoExisteException(</span>
+                        &quot;La solicitud no existe o es un senuelo sin titular.&quot;));
+<span class="fc" id="L76">        GuardiaDeSegundoFactorEnKyc.exigirVerificado(titularId, metodosSegundoFactor, segundosFactores);</span>
+
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (solicitudes.estaEnRevisionManual(solicitudId)) {</span>
+<span class="fc" id="L79">            return EstadoDelPasoKyc.EN_REVISION_MANUAL;</span>
+        }
+
+<span class="fc" id="L82">        LecturaDelDni leida = documentos.ultimaLecturaOcrDe(solicitudId)</span>
+<span class="fc" id="L83">                .orElseThrow(() -&gt; new CapturasIncompletasException(&quot;Primero hay que leer los datos del DNI.&quot;));</span>
+
+<span class="fc" id="L85">        DatosDelDni datos = confirmados.completarCon(leida.datos());</span>
+<span class="fc" id="L86">        documentos.guardarLectura(solicitudId, new LecturaDelDni(datos, FuenteDeLectura.TITULAR, false));</span>
+
+<span class="fc bfc" id="L88" title="All 4 branches covered.">        boolean contradiceAlDocumento = leida.confiable() &amp;&amp; datos.contradiceLoVerificadoEn(leida.datos());</span>
+<span class="fc" id="L89">        boolean coincideConLoDeclarado = solicitudes.datosDeclaradosDe(solicitudId)</span>
+<span class="fc" id="L90">                .map(datos::coincideCon)</span>
+<span class="fc" id="L91">                .orElse(false);</span>
+
+<span class="fc bfc" id="L93" title="All 4 branches covered.">        if (!contradiceAlDocumento &amp;&amp; coincideConLoDeclarado) {</span>
+<span class="fc" id="L94">            solicitudes.marcarDocumentoCargado(solicitudId);</span>
+<span class="fc" id="L95">            log.info(&quot;DNI verificado y confirmado por el titular (corregido={}). solicitudId={}&quot;,</span>
+<span class="fc" id="L96">                    datos.difiereDe(leida.datos()), solicitudId);</span>
+<span class="fc" id="L97">            return EstadoDelPasoKyc.ACEPTADO;</span>
+        }
+
+<span class="fc" id="L100">        fallos.derivarPorDiscrepancia(solicitudId);</span>
+<span class="fc" id="L101">        return EstadoDelPasoKyc.EN_REVISION_MANUAL;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

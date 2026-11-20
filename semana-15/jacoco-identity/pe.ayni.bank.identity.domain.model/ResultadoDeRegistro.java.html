@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ResultadoDeRegistro.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">ResultadoDeRegistro.java</span></div><h1>ResultadoDeRegistro.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Lo que devuelve el registro. Es &lt;strong&gt;identico&lt;/strong&gt; tanto si se creo un usuario
+ * como si el correo ya estaba registrado.
+ *
+ * &lt;p&gt;Ahi esta el punto entero de este tipo. Si la respuesta variase —un 409, otro mensaje,
+ * incluso un tiempo de respuesta distinto— el endpoint se convertiria en un oraculo:
+ * cualquiera podria recorrer una lista de correos filtrada de otro sitio y averiguar
+ * quienes son clientes de Ayni. Eso es informacion vendible y es el primer paso de una
+ * campana de phishing dirigida.
+ *
+ * &lt;p&gt;El {@code solicitudId} es opaco: no se deriva del correo ni del identificador del
+ * usuario, de modo que tampoco delata nada por su contenido.
+ *
+ * &lt;p&gt;Ver ADR-0008.
+ */
+public record ResultadoDeRegistro(UUID solicitudId, EstadoUsuario estado, String mensaje) {
+
+    /**
+     * Redaccion aprobada en el prototipo. No afirma ni niega que el correo exista.
+     */
+    public static final String MENSAJE_NEUTRO =
+            &quot;Si el correo esta disponible, te enviaremos un enlace de verificacion.&quot;;
+
+<span class="fc" id="L29">    public ResultadoDeRegistro {</span>
+<span class="fc" id="L30">        Objects.requireNonNull(solicitudId, &quot;El identificador de la solicitud es obligatorio.&quot;);</span>
+<span class="fc" id="L31">        Objects.requireNonNull(estado, &quot;El estado es obligatorio.&quot;);</span>
+<span class="fc" id="L32">        Objects.requireNonNull(mensaje, &quot;El mensaje es obligatorio.&quot;);</span>
+<span class="fc" id="L33">    }</span>
+
+    public static ResultadoDeRegistro aceptado(UUID solicitudId) {
+<span class="fc" id="L36">        return new ResultadoDeRegistro(</span>
+                solicitudId, EstadoUsuario.PENDIENTE_VERIFICACION, MENSAJE_NEUTRO);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VerificarContactoRegistroService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">VerificarContactoRegistroService.java</span></div><h1>VerificarContactoRegistroService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.CodigoDesafioInvalidoException;
+import pe.ayni.bank.identity.domain.model.CodigoTotp;
+import pe.ayni.bank.identity.domain.model.DesafioExpiradoException;
+import pe.ayni.bank.identity.domain.model.DesafioPorCodigo;
+import pe.ayni.bank.identity.domain.model.MaximoIntentosDesafioExcedidoException;
+import pe.ayni.bank.identity.domain.model.MetodoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.model.SecretoTotp;
+import pe.ayni.bank.identity.domain.model.SegundoFactor;
+import pe.ayni.bank.identity.domain.model.SolicitudVerificacionContacto;
+import pe.ayni.bank.identity.domain.model.TipoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.port.in.VerificarContactoRegistroUseCase;
+import pe.ayni.bank.identity.domain.port.out.GeneradorDeTotpPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeDesafioPorCodigoPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeMetodoSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+
+/**
+ * Servicio de aplicación para verificar el segundo factor / contacto inicial durante el registro (HU-22 / AYNI-130).
+ */
+@Service
+public class VerificarContactoRegistroService implements VerificarContactoRegistroUseCase {
+
+    private final RepositorioDeDesafioPorCodigoPort repositorioDesafio;
+    private final RepositorioDeMetodoSegundoFactorPort repositorioMetodos;
+    private final Clock reloj;
+    private final GeneradorDeTotpPort generadorTotp;
+    private final RepositorioDeSegundoFactorPort segundosFactores;
+    private final RepositorioDeSolicitudesPort solicitudes;
+
+    public VerificarContactoRegistroService(RepositorioDeDesafioPorCodigoPort repositorioDesafio,
+                                             RepositorioDeMetodoSegundoFactorPort repositorioMetodos) {
+<span class="fc" id="L45">        this(repositorioDesafio, repositorioMetodos, Clock.systemUTC(), null, null, null);</span>
+<span class="fc" id="L46">    }</span>
+
+    public VerificarContactoRegistroService(RepositorioDeDesafioPorCodigoPort repositorioDesafio,
+                                             RepositorioDeMetodoSegundoFactorPort repositorioMetodos,
+                                             Clock reloj) {
+<span class="nc" id="L51">        this(repositorioDesafio, repositorioMetodos, reloj, null, null, null);</span>
+<span class="nc" id="L52">    }</span>
+
+    @Autowired
+    public VerificarContactoRegistroService(RepositorioDeDesafioPorCodigoPort repositorioDesafio,
+                                             RepositorioDeMetodoSegundoFactorPort repositorioMetodos,
+                                             Clock reloj,
+                                             @Autowired(required = false) GeneradorDeTotpPort generadorTotp,
+                                             @Autowired(required = false) RepositorioDeSegundoFactorPort segundosFactores,
+<span class="fc" id="L60">                                             @Autowired(required = false) RepositorioDeSolicitudesPort solicitudes) {</span>
+<span class="fc" id="L61">        this.repositorioDesafio = repositorioDesafio;</span>
+<span class="fc" id="L62">        this.repositorioMetodos = repositorioMetodos;</span>
+<span class="fc" id="L63">        this.reloj = reloj;</span>
+<span class="fc" id="L64">        this.generadorTotp = generadorTotp;</span>
+<span class="fc" id="L65">        this.segundosFactores = segundosFactores;</span>
+<span class="fc" id="L66">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L67">    }</span>
+
+    /** El intento fallido se guarda aunque despues se lance la excepcion: si no, el codigo admite intentos ilimitados. */
+    @Override
+    @Transactional(noRollbackFor = {CodigoDesafioInvalidoException.class,
+            MaximoIntentosDesafioExcedidoException.class})
+    public boolean verificarContacto(SolicitudVerificacionContacto solicitud) {
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        UUID usuarioId = solicitudes != null</span>
+<span class="fc" id="L75">                ? solicitudes.titularDe(solicitud.usuarioId()).orElse(solicitud.usuarioId())</span>
+<span class="fc" id="L76">                : solicitud.usuarioId();</span>
+<span class="fc" id="L77">        Instant ahora = reloj.instant();</span>
+
+<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (solicitud.tipoContacto() == TipoDeSegundoFactor.APP_AUTENTICADORA) {</span>
+<span class="fc" id="L80">            return verificarTotpEnRegistro(usuarioId, solicitud.codigo(), ahora);</span>
+        }
+
+<span class="fc" id="L83">        DesafioPorCodigo desafio = repositorioDesafio.buscarUltimoPendiente(usuarioId, solicitud.tipoContacto())</span>
+<span class="pc bpc" id="L84" title="1 of 2 branches missed.">                .filter(d -&gt; !d.estaVerificado())</span>
+<span class="fc" id="L85">                .orElseThrow(CodigoDesafioInvalidoException::new);</span>
+
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (desafio.estaExpirado(ahora)) {</span>
+<span class="fc" id="L88">            throw new DesafioExpiradoException();</span>
+        }
+
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (desafio.alcanzoMaximoIntentos()) {</span>
+<span class="fc" id="L92">            throw new MaximoIntentosDesafioExcedidoException();</span>
+        }
+
+<span class="fc" id="L95">        String hashIngresado = GenerarDesafioCodigoService.calcularHashSha256(usuarioId, solicitud.codigo());</span>
+
+<span class="fc" id="L97">        boolean coincide = MessageDigest.isEqual(</span>
+<span class="fc" id="L98">                hashIngresado.getBytes(StandardCharsets.UTF_8),</span>
+<span class="fc" id="L99">                desafio.hashCodigo().getBytes(StandardCharsets.UTF_8));</span>
+
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (!coincide) {</span>
+<span class="fc" id="L102">            DesafioPorCodigo fallido = desafio.registrarIntentoFallido();</span>
+<span class="fc" id="L103">            repositorioDesafio.guardar(fallido);</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">            if (fallido.alcanzoMaximoIntentos()) {</span>
+<span class="fc" id="L105">                throw new MaximoIntentosDesafioExcedidoException();</span>
+            }
+<span class="fc" id="L107">            throw new CodigoDesafioInvalidoException();</span>
+        }
+
+<span class="fc" id="L110">        repositorioDesafio.guardar(desafio.marcarVerificado(ahora));</span>
+
+<span class="fc" id="L112">        MetodoDeSegundoFactor metodo = repositorioMetodos.buscarPorUsuarioYTipo(usuarioId, solicitud.tipoContacto())</span>
+<span class="fc" id="L113">                .orElseGet(() -&gt; MetodoDeSegundoFactor.inscribir(</span>
+<span class="fc" id="L114">                        UUID.randomUUID(), usuarioId, solicitud.tipoContacto(), null, ahora));</span>
+
+<span class="fc" id="L116">        repositorioMetodos.guardar(metodo.confirmar(ahora));</span>
+<span class="fc" id="L117">        return true;</span>
+    }
+
+    private boolean verificarTotpEnRegistro(UUID usuarioId, String codigo, Instant ahora) {
+<span class="pc bpc" id="L121" title="2 of 6 branches missed.">        if (generadorTotp == null || codigo == null || !codigo.matches(&quot;^\\d{6}$&quot;)) {</span>
+<span class="fc" id="L122">            throw new CodigoDesafioInvalidoException();</span>
+        }
+
+<span class="fc" id="L125">        MetodoDeSegundoFactor metodo = repositorioMetodos</span>
+<span class="fc" id="L126">                .buscarPorUsuarioYTipo(usuarioId, TipoDeSegundoFactor.APP_AUTENTICADORA)</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">                .filter(m -&gt; m.secreto() != null)</span>
+<span class="fc" id="L128">                .orElseThrow(CodigoDesafioInvalidoException::new);</span>
+
+<span class="fc" id="L130">        SecretoTotp secreto = new SecretoTotp(metodo.secreto());</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        if (!generadorTotp.verificar(secreto, new CodigoTotp(codigo), ahora)) {</span>
+<span class="fc" id="L132">            throw new CodigoDesafioInvalidoException();</span>
+        }
+
+<span class="fc" id="L135">        repositorioMetodos.guardar(metodo.confirmar(ahora));</span>
+<span class="pc bpc" id="L136" title="1 of 2 branches missed.">        if (segundosFactores != null) {</span>
+<span class="fc" id="L137">            SegundoFactor sf = segundosFactores.buscarPorUsuario(usuarioId)</span>
+<span class="fc" id="L138">                    .orElseGet(() -&gt; SegundoFactor.inscribir(usuarioId, secreto, metodo.creadoEn()));</span>
+<span class="fc" id="L139">            segundosFactores.guardar(sf.confirmar(ahora));</span>
+        }
+<span class="fc" id="L141">        return true;</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

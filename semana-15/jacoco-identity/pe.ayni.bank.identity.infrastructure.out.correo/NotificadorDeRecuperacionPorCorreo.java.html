@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificadorDeRecuperacionPorCorreo.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.correo</a> &gt; <span class="el_source">NotificadorDeRecuperacionPorCorreo.java</span></div><h1>NotificadorDeRecuperacionPorCorreo.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.correo;
+
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.model.CorreoElectronico;
+import pe.ayni.bank.identity.domain.port.out.NotificadorDeRecuperacionPort;
+
+/**
+ * Correos de HU-21 en produccion, enviados &lt;strong&gt;fuera del hilo de la peticion&lt;/strong&gt;.
+ *
+ * &lt;p&gt;Va aparte de {@link NotificadorPorCorreo} por esa diferencia. Alli el envio sincrono no
+ * delata nada; aqui si: enviar el enlace dentro de la peticion la alargaria lo que tarda
+ * SES —unos cientos de milisegundos— solo cuando la cuenta existe, y el cronometro
+ * revelaria lo que el cuerpo identico oculta. Ver ADR-0030.
+ *
+ * &lt;p&gt;El enlace lleva el token en el fragmento ({@code #t=}), que el navegador nunca envia al
+ * servidor: no queda en los registros de Caddy ni del gateway, ni sale en el {@code Referer}.
+ */
+@Component
+@Profile(&quot;prod&quot;)
+public class NotificadorDeRecuperacionPorCorreo implements NotificadorDeRecuperacionPort, DisposableBean {
+
+<span class="fc" id="L35">    private static final Logger log = LoggerFactory.getLogger(NotificadorDeRecuperacionPorCorreo.class);</span>
+
+    private final EnviadorDeCorreo enviador;
+    private final Executor ejecutor;
+    private final String urlPublica;
+
+    /**
+     * El pool es propio y no un bean: declarar un {@code Executor} en el contexto
+     * desactivaria el que Spring Boot configura por defecto para el resto de la aplicacion.
+     *
+     * &lt;p&gt;Acotado a proposito: con una cola sin limite, una rafaga de peticiones acumularia
+     * correos en memoria. Si la cola se llena, el correo se envia en el hilo de quien llama,
+     * mas lento pero sin perder el mensaje; el freno de tres enlaces por hora y cuenta hace
+     * que en la practica no ocurra.
+     */
+    @Autowired
+    public NotificadorDeRecuperacionPorCorreo(EnviadorDeCorreo enviador,
+                                              @Value(&quot;${ayni.web.url-publica}&quot;) String urlPublica) {
+<span class="fc" id="L53">        this(enviador, new ThreadPoolExecutor(1, 4, 60, TimeUnit.SECONDS, new ArrayBlockingQueue&lt;&gt;(200),</span>
+                tarea -&gt; {
+<span class="fc" id="L55">                    Thread hilo = new Thread(tarea, &quot;correo-recuperacion&quot;);</span>
+<span class="fc" id="L56">                    hilo.setDaemon(true);</span>
+<span class="fc" id="L57">                    return hilo;</span>
+                },
+                new ThreadPoolExecutor.CallerRunsPolicy()), urlPublica);
+<span class="fc" id="L60">    }</span>
+
+<span class="fc" id="L62">    NotificadorDeRecuperacionPorCorreo(EnviadorDeCorreo enviador, Executor ejecutor, String urlPublica) {</span>
+<span class="fc" id="L63">        this.enviador = enviador;</span>
+<span class="fc" id="L64">        this.ejecutor = ejecutor;</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        this.urlPublica = urlPublica.endsWith(&quot;/&quot;) ? urlPublica.substring(0, urlPublica.length() - 1) : urlPublica;</span>
+<span class="fc" id="L66">    }</span>
+
+    @Override
+    public void enviarEnlaceDeRecuperacion(CorreoElectronico correo, String tokenEnClaro) {
+<span class="fc" id="L70">        enviar(correo, PlantillaDeCorreo.RECUPERACION, urlPublica + &quot;/recuperar/nueva#t=&quot; + tokenEnClaro);</span>
+<span class="fc" id="L71">    }</span>
+
+    @Override
+    public void avisarContrasenaCambiada(CorreoElectronico correo) {
+<span class="fc" id="L75">        enviar(correo, PlantillaDeCorreo.CONTRASENA_CAMBIADA, urlPublica + &quot;/ingresar&quot;);</span>
+<span class="fc" id="L76">    }</span>
+
+    private void enviar(CorreoElectronico correo, PlantillaDeCorreo plantilla, String dato) {
+<span class="fc" id="L79">        ejecutor.execute(() -&gt; {</span>
+            try {
+<span class="fc" id="L81">                enviador.enviar(correo.valor(), plantilla.asunto(), plantilla.html(dato), plantilla.texto(dato));</span>
+<span class="fc" id="L82">                log.info(&quot;Correo enviado. plantilla={} destinatario={}&quot;, plantilla, correo.enmascarado());</span>
+<span class="fc" id="L83">            } catch (RuntimeException e) {</span>
+<span class="fc" id="L84">                log.warn(&quot;No se pudo enviar el correo. plantilla={} destinatario={} causa={}&quot;,</span>
+<span class="fc" id="L85">                        plantilla, correo.enmascarado(), e.getClass().getSimpleName());</span>
+<span class="fc" id="L86">            }</span>
+<span class="fc" id="L87">        });</span>
+<span class="fc" id="L88">    }</span>
+
+    /** Al apagar, se da un margen a los correos en curso antes de cortar. */
+    @Override
+    public void destroy() throws InterruptedException {
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">        if (ejecutor instanceof ExecutorService servicio) {</span>
+<span class="fc" id="L94">            servicio.shutdown();</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">            if (!servicio.awaitTermination(10, TimeUnit.SECONDS)) {</span>
+<span class="nc" id="L96">                servicio.shutdownNow();</span>
+            }
+        }
+<span class="fc" id="L99">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

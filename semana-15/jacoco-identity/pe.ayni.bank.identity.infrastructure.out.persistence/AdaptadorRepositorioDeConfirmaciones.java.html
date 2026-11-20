@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdaptadorRepositorioDeConfirmaciones.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.persistence</a> &gt; <span class="el_source">AdaptadorRepositorioDeConfirmaciones.java</span></div><h1>AdaptadorRepositorioDeConfirmaciones.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.persistence;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import pe.ayni.bank.identity.domain.model.ConfirmacionDeOperacion;
+import pe.ayni.bank.identity.domain.model.TipoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeConfirmacionesPort;
+
+/** Implementa {@link RepositorioDeConfirmacionesPort} sobre JPA. */
+@Repository
+public class AdaptadorRepositorioDeConfirmaciones implements RepositorioDeConfirmacionesPort {
+
+    private final ConfirmacionJpaRepository repositorio;
+
+<span class="fc" id="L19">    AdaptadorRepositorioDeConfirmaciones(ConfirmacionJpaRepository repositorio) {</span>
+<span class="fc" id="L20">        this.repositorio = repositorio;</span>
+<span class="fc" id="L21">    }</span>
+
+    @Override
+    public void guardar(ConfirmacionDeOperacion c) {
+<span class="fc" id="L25">        repositorio.save(new ConfirmacionDeOperacionEntity(c.id(), c.usuarioId(), c.huella(), c.metodo().name(),</span>
+<span class="fc" id="L26">                c.desafioCodigoId(), (short) c.intentosFallidos(), c.creadaEn(), c.expiraEn(), c.usadaEn()));</span>
+<span class="fc" id="L27">    }</span>
+
+    @Override
+    public Optional&lt;ConfirmacionDeOperacion&gt; buscar(UUID id) {
+<span class="fc" id="L31">        return repositorio.findById(id).map(f -&gt; ConfirmacionDeOperacion.reconstituir(f.getId(), f.getUsuarioId(),</span>
+<span class="fc" id="L32">                f.getHuella(), TipoDeSegundoFactor.valueOf(f.getMetodo()), f.getDesafioCodigoId(),</span>
+<span class="fc" id="L33">                f.getIntentosFallidos(), f.getCreadaEn(), f.getExpiraEn(), f.getUsadaEn()));</span>
+    }
+}
+
+interface ConfirmacionJpaRepository extends JpaRepository&lt;ConfirmacionDeOperacionEntity, UUID&gt; {
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

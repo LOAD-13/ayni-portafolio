@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CorreoElectronico.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">CorreoElectronico.java</span></div><h1>CorreoElectronico.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.util.Objects;
+import java.util.regex.Pattern;
+
+/**
+ * Correo electronico de un usuario, ya validado y normalizado.
+ *
+ * &lt;p&gt;La normalizacion a minusculas no es cosmetica: sin ella, {@code Ana@ayni.pe} y
+ * {@code ana@ayni.pe} conviven como dos cuentas distintas y la unicidad del correo deja
+ * de significar nada. El dominio de un correo es insensible a mayusculas por RFC, y la
+ * parte local lo es en la practica en todos los proveedores que la gente usa.
+ *
+ * &lt;p&gt;El patron es deliberadamente conservador. Validar correos con la gramatica completa
+ * del RFC 5322 produce expresiones ilegibles que aceptan direcciones que ningun proveedor
+ * real emite. Lo que de verdad confirma que un correo existe es enviarle un mensaje.
+ */
+public record CorreoElectronico(String valor) {
+
+    /** Limite del RFC 5321 para la direccion completa. */
+    private static final int LONGITUD_MAXIMA = 254;
+
+<span class="fc" id="L23">    private static final Pattern FORMATO =</span>
+<span class="fc" id="L24">            Pattern.compile(&quot;^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$&quot;);</span>
+
+<span class="fc" id="L26">    public CorreoElectronico {</span>
+<span class="fc" id="L27">        Objects.requireNonNull(valor, &quot;El correo electronico es obligatorio.&quot;);</span>
+<span class="fc" id="L28">        valor = valor.trim().toLowerCase(java.util.Locale.ROOT);</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (valor.length() &gt; LONGITUD_MAXIMA) {</span>
+<span class="fc" id="L30">            throw new IllegalArgumentException(&quot;El correo electronico supera la longitud maxima.&quot;);</span>
+        }
+<span class="fc bfc" id="L32" title="All 2 branches covered.">        if (!FORMATO.matcher(valor).matches()) {</span>
+<span class="fc" id="L33">            throw new IllegalArgumentException(&quot;El correo electronico no tiene un formato valido.&quot;);</span>
+        }
+<span class="fc" id="L35">    }</span>
+
+    /**
+     * Representacion enmascarada, apta para diagnostico.
+     *
+     * &lt;p&gt;Existe para que registrar un correo en un log sea una decision explicita y no un
+     * descuido: {@code toString()} de un record imprime el valor completo, y un correo es
+     * dato personal segun la Ley N.o 29733.
+     */
+    public String enmascarado() {
+<span class="fc" id="L45">        int arroba = valor.indexOf('@');</span>
+<span class="fc" id="L46">        String local = valor.substring(0, arroba);</span>
+<span class="fc" id="L47">        String dominio = valor.substring(arroba);</span>
+
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (local.length() &lt;= 2) {</span>
+<span class="fc" id="L50">            return MASCARA + dominio;</span>
+        }
+<span class="fc" id="L52">        return local.charAt(0) + MASCARA + local.charAt(local.length() - 1) + dominio;</span>
+    }
+
+    /**
+     * Siempre tres asteriscos, sea cual sea el correo.
+     *
+     * &lt;p&gt;Antes se repetia un asterisco por cada caracter oculto, y eso revelaba la longitud
+     * exacta de la parte local: quien vea {@code a***************e@example.pe} sabe que
+     * tiene diecisiete caracteres, que es informacion util para adivinarla y que no hacia
+     * falta dar. Con longitud fija, dos correos distintos del mismo dominio se enmascaran
+     * igual. De paso, es lo unico que se puede enseñar en pantalla sin que parezca roto.
+     */
+    private static final String MASCARA = &quot;***&quot;;
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FechaDeNacimiento.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">FechaDeNacimiento.java</span></div><h1>FechaDeNacimiento.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.Objects;
+
+/**
+ * Fecha de nacimiento declarada, con la mayoria de edad ya comprobada.
+ *
+ * &lt;p&gt;No es un record porque la validacion necesita saber que dia es hoy, y un record
+ * expone siempre su constructor canonico: cualquiera podria construir uno saltandose la
+ * comprobacion. Con constructor privado y fabrica, la unica forma de tener una
+ * {@code FechaDeNacimiento} es haberla validado, que es el mismo criterio que sigue
+ * {@link Usuario}.
+ *
+ * &lt;p&gt;Los dieciocho anos no son una preferencia de producto: en el Peru una persona no
+ * puede celebrar por si misma un contrato bancario antes de esa edad.
+ */
+public final class FechaDeNacimiento {
+
+    /** Edad minima para abrir una cuenta a nombre propio. */
+    public static final int EDAD_MINIMA = 18;
+
+    /**
+     * Tope superior. No pretende ser un limite biologico exacto, sino atrapar el error de
+     * tecleo —un ano de 1900 en vez de 1990— antes de que llegue a la base de datos.
+     */
+    private static final int EDAD_MAXIMA = 120;
+
+    private final LocalDate valor;
+
+<span class="fc" id="L32">    private FechaDeNacimiento(LocalDate valor) {</span>
+<span class="fc" id="L33">        this.valor = valor;</span>
+<span class="fc" id="L34">    }</span>
+
+    /**
+     * @param hoy el dia de referencia. Se recibe en lugar de leer el reloj del sistema
+     *            para que la regla sea comprobable sin depender de cuando se ejecute la
+     *            prueba, y para que el servicio use el mismo {@code Clock} que ya inyecta.
+     */
+    public static FechaDeNacimiento de(LocalDate valor, LocalDate hoy) {
+        // IllegalArgumentException y no NullPointerException: el manejador de errores
+        // traduce la primera a un 400 con su mensaje, y la segunda a un 500 generico. Un
+        // campo que falta es culpa de la peticion, no del servidor.
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (valor == null) {</span>
+<span class="fc" id="L46">            throw new IllegalArgumentException(&quot;La fecha de nacimiento es obligatoria.&quot;);</span>
+        }
+<span class="fc" id="L48">        Objects.requireNonNull(hoy, &quot;Falta la fecha de referencia.&quot;);</span>
+
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (valor.isAfter(hoy)) {</span>
+<span class="fc" id="L51">            throw new IllegalArgumentException(&quot;La fecha de nacimiento no puede ser futura.&quot;);</span>
+        }
+
+<span class="fc" id="L54">        int edad = Period.between(valor, hoy).getYears();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (edad &lt; EDAD_MINIMA) {</span>
+<span class="fc" id="L56">            throw new IllegalArgumentException(</span>
+                    &quot;Debes tener al menos &quot; + EDAD_MINIMA + &quot; anos para abrir una cuenta.&quot;);
+        }
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (edad &gt; EDAD_MAXIMA) {</span>
+<span class="fc" id="L60">            throw new IllegalArgumentException(&quot;Revisa la fecha de nacimiento.&quot;);</span>
+        }
+
+<span class="fc" id="L63">        return new FechaDeNacimiento(valor);</span>
+    }
+
+    public LocalDate valor() {
+<span class="fc" id="L67">        return valor;</span>
+    }
+
+    public int edadEn(LocalDate hoy) {
+<span class="fc" id="L71">        return Period.between(valor, hoy).getYears();</span>
+    }
+
+    @Override
+    public boolean equals(Object otro) {
+<span class="pc bpc" id="L76" title="2 of 4 branches missed.">        return otro instanceof FechaDeNacimiento fecha &amp;&amp; valor.equals(fecha.valor);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="fc" id="L81">        return valor.hashCode();</span>
+    }
+
+    /**
+     * Sin la fecha. Combinada con el nombre identifica a una persona, y la Ley N.o 29733
+     * la trata como dato personal: no tiene por que aparecer en una traza.
+     */
+    @Override
+    public String toString() {
+<span class="fc" id="L90">        return &quot;FechaDeNacimiento[oculta]&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

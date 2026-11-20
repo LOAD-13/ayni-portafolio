@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SesionController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.in.web</a> &gt; <span class="el_source">SesionController.java</span></div><h1>SesionController.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.in.web;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import pe.ayni.bank.identity.domain.model.CodigoTotp;
+import pe.ayni.bank.identity.domain.model.ComandoDeIngreso;
+import pe.ayni.bank.identity.domain.model.ComandoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.model.DesafioAbierto;
+import pe.ayni.bank.identity.domain.model.HuellaDeCliente;
+import pe.ayni.bank.identity.domain.model.SesionExpiradaException;
+import pe.ayni.bank.identity.domain.model.SesionIniciada;
+import pe.ayni.bank.identity.domain.port.in.IniciarSesionUseCase;
+
+/** HU-04 · Inicio de sesion seguro con segundo factor. */
+@RestController
+@RequestMapping(&quot;/api/v1/sesion&quot;)
+public class SesionController {
+
+    /**
+     * Nombre de la cookie del token de renovacion en produccion.
+     *
+     * &lt;p&gt;El prefijo {@code __Host-} no es decorativo: el navegador solo acepta una cookie
+     * con ese nombre si viaja por HTTPS, tiene {@code Path=/} y &lt;strong&gt;no&lt;/strong&gt; declara
+     * dominio. Eso impide que un subdominio comprometido escriba la cookie de sesion del
+     * dominio principal, que es un ataque real y silencioso.
+     */
+    private static final String COOKIE_SEGURA = &quot;__Host-ayni-renovacion&quot;;
+
+    /**
+     * El mismo nombre sin prefijo, para desarrollo.
+     *
+     * &lt;p&gt;Y no es una comodidad: el prefijo {@code __Host-} &lt;strong&gt;exige&lt;/strong&gt; el
+     * atributo {@code Secure}, asi que en local, sobre HTTP, el navegador descarta la
+     * cookie sin decir nada. La peticion responde 200, el ingreso parece correcto y la
+     * primera renovacion falla sin motivo aparente. Cambiar el nombre junto con el atributo
+     * evita ese fallo silencioso.
+     */
+    private static final String COOKIE_LOCAL = &quot;ayni-renovacion&quot;;
+
+    private final IniciarSesionUseCase iniciarSesion;
+    private final boolean cookieSegura;
+    private final String nombreDeLaCookie;
+
+    public SesionController(IniciarSesionUseCase iniciarSesion,
+<span class="fc" id="L61">                            @Value(&quot;${ayni.cookies.seguras:true}&quot;) boolean cookieSegura) {</span>
+<span class="fc" id="L62">        this.iniciarSesion = iniciarSesion;</span>
+<span class="fc" id="L63">        this.cookieSegura = cookieSegura;</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        this.nombreDeLaCookie = cookieSegura ? COOKIE_SEGURA : COOKIE_LOCAL;</span>
+<span class="fc" id="L65">    }</span>
+
+    /** Paso 1: correo y contrasena. Devuelve el desafio del segundo factor. */
+    @PostMapping
+    public ResponseEntity&lt;DesafioDto&gt; presentarCredenciales(
+            @Valid @RequestBody CredencialesDto credenciales,
+            HttpServletRequest peticion,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String agente) {
+
+<span class="fc" id="L74">        DesafioAbierto desafio = iniciarSesion.presentarCredenciales(new ComandoDeIngreso(</span>
+<span class="fc" id="L75">                credenciales.correo(), credenciales.contrasena(),</span>
+<span class="fc" id="L76">                new HuellaDeCliente(ipDe(peticion), agente)));</span>
+
+<span class="fc" id="L78">        return ResponseEntity.ok(DesafioDto.desde(desafio));</span>
+    }
+
+    /** Paso 2: el codigo de la aplicacion de autenticacion. */
+    @PostMapping(&quot;/segundo-factor&quot;)
+    public ResponseEntity&lt;SesionDto&gt; verificarSegundoFactor(
+            @Valid @RequestBody SegundoFactorDto cuerpo,
+            HttpServletRequest peticion,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String agente) {
+
+<span class="fc" id="L88">        SesionIniciada sesion = iniciarSesion.verificarSegundoFactor(</span>
+                new ComandoDeSegundoFactor(
+<span class="fc" id="L90">                        UUID.fromString(cuerpo.desafioId()),</span>
+<span class="fc" id="L91">                        new CodigoTotp(cuerpo.codigo()),</span>
+<span class="fc" id="L92">                        new HuellaDeCliente(ipDe(peticion), agente)));</span>
+
+<span class="fc" id="L94">        return responderCon(sesion);</span>
+    }
+
+    /** Renueva la sesion rotando el token de la cookie. */
+    @PostMapping(&quot;/renovacion&quot;)
+    public ResponseEntity&lt;SesionDto&gt; renovar(
+            HttpServletRequest peticion,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String agente) {
+
+<span class="fc" id="L103">        String token = tokenDeLaCookie(peticion);</span>
+<span class="pc bpc" id="L104" title="1 of 4 branches missed.">        if (token == null || token.isBlank()) {</span>
+<span class="fc" id="L105">            throw new SesionExpiradaException();</span>
+        }
+
+<span class="fc" id="L108">        return responderCon(iniciarSesion.renovar(</span>
+<span class="fc" id="L109">                token, new HuellaDeCliente(ipDe(peticion), agente)));</span>
+    }
+
+    /**
+     * El token de renovacion sale en una cookie y &lt;strong&gt;no&lt;/strong&gt; en el cuerpo.
+     *
+     * &lt;p&gt;Con {@code HttpOnly}, JavaScript no puede leerla, asi que un XSS en la aplicacion
+     * web no se lleva la sesion de siete dias. El token de acceso, en cambio, si va en el
+     * cuerpo: dura quince minutos y el cliente necesita ponerlo en la cabecera
+     * {@code Authorization}. Es un reparto deliberado: lo de vida larga donde el script no
+     * llega, lo de vida corta donde hace falta.
+     *
+     * &lt;p&gt;{@code SameSite=Strict} porque esta cookie solo se usa en peticiones que nacen en
+     * la propia aplicacion; con {@code Lax} viajaria tambien en navegaciones desde otros
+     * sitios, que es la puerta de un CSRF.
+     */
+    /**
+     * Cierra la sesion: invalida la familia del token y borra la cookie.
+     *
+     * &lt;p&gt;Responde 204 aunque no hubiera cookie: cerrar una sesion ya cerrada no es un error,
+     * y responder distinto revelaria si habia una sesion abierta.
+     */
+    @DeleteMapping
+    public ResponseEntity&lt;Void&gt; cerrar(HttpServletRequest peticion) {
+<span class="fc" id="L133">        iniciarSesion.cerrar(tokenDeLaCookie(peticion));</span>
+
+<span class="fc" id="L135">        ResponseCookie borrada = ResponseCookie.from(nombreDeLaCookie, &quot;&quot;)</span>
+<span class="fc" id="L136">                .httpOnly(true)</span>
+<span class="fc" id="L137">                .secure(cookieSegura)</span>
+<span class="fc" id="L138">                .sameSite(&quot;Strict&quot;)</span>
+<span class="fc" id="L139">                .path(&quot;/&quot;)</span>
+<span class="fc" id="L140">                .maxAge(0)</span>
+<span class="fc" id="L141">                .build();</span>
+<span class="fc" id="L142">        return ResponseEntity.noContent()</span>
+<span class="fc" id="L143">                .header(HttpHeaders.SET_COOKIE, borrada.toString())</span>
+<span class="fc" id="L144">                .build();</span>
+    }
+
+    private ResponseEntity&lt;SesionDto&gt; responderCon(SesionIniciada sesion) {
+<span class="fc" id="L148">        ResponseCookie cookie = ResponseCookie.from(</span>
+<span class="fc" id="L149">                        nombreDeLaCookie, sesion.tokenDeRenovacion())</span>
+<span class="fc" id="L150">                .httpOnly(true)</span>
+<span class="fc" id="L151">                .secure(cookieSegura)</span>
+<span class="fc" id="L152">                .sameSite(&quot;Strict&quot;)</span>
+<span class="fc" id="L153">                .path(&quot;/&quot;)</span>
+<span class="fc" id="L154">                .maxAge(Duration.between(Instant.now(), sesion.laRenovacionExpiraEn()))</span>
+<span class="fc" id="L155">                .build();</span>
+
+<span class="fc" id="L157">        return ResponseEntity.ok()</span>
+<span class="fc" id="L158">                .header(HttpHeaders.SET_COOKIE, cookie.toString())</span>
+<span class="fc" id="L159">                .body(SesionDto.desde(sesion));</span>
+    }
+
+    /**
+     * Lee la cookie por su nombre, que depende del entorno.
+     *
+     * &lt;p&gt;No se puede usar {@code @CookieValue}: esa anotacion necesita el nombre en tiempo
+     * de compilacion, y aqui se decide al arrancar segun si las cookies van seguras.
+     */
+    private String tokenDeLaCookie(HttpServletRequest peticion) {
+<span class="fc bfc" id="L169" title="All 2 branches covered.">        if (peticion.getCookies() == null) {</span>
+<span class="fc" id="L170">            return null;</span>
+        }
+<span class="fc bfc" id="L172" title="All 2 branches covered.">        for (Cookie cookie : peticion.getCookies()) {</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">            if (nombreDeLaCookie.equals(cookie.getName())) {</span>
+<span class="fc" id="L174">                return cookie.getValue();</span>
+            }
+        }
+<span class="fc" id="L177">        return null;</span>
+    }
+
+    /**
+     * La IP del cliente, no la del gateway.
+     *
+     * &lt;p&gt;Todo pasa por {@code ayni-gateway}, asi que {@code getRemoteAddr()} devolveria
+     * siempre la misma direccion interna y la pista de auditoria no serviria para nada. Se
+     * lee el primer valor de {@code X-Forwarded-For}, que es el que anade el proxy mas
+     * cercano al cliente.
+     *
+     * &lt;p&gt;Esa cabecera la puede falsificar quien llame directamente al servicio; no se
+     * puede, porque el servicio no esta publicado fuera de la red interna del compose. Si
+     * algun dia lo estuviera, esto tendria que validarse contra una lista de proxies de
+     * confianza.
+     */
+    private static String ipDe(HttpServletRequest peticion) {
+<span class="fc" id="L194">        String reenviada = peticion.getHeader(&quot;X-Forwarded-For&quot;);</span>
+<span class="pc bpc" id="L195" title="1 of 4 branches missed.">        if (reenviada != null &amp;&amp; !reenviada.isBlank()) {</span>
+<span class="fc" id="L196">            return reenviada.split(&quot;,&quot;)[0].trim();</span>
+        }
+<span class="fc" id="L198">        return peticion.getRemoteAddr();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

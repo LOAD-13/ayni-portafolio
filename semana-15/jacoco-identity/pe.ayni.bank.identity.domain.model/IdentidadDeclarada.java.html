@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>IdentidadDeclarada.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">IdentidadDeclarada.java</span></div><h1>IdentidadDeclarada.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.util.Objects;
+
+/**
+ * Los datos de identidad tal como los escribio la persona en el paso 1 del onboarding.
+ *
+ * &lt;p&gt;&lt;strong&gt;Por que se piden si el OCR va a leerlos igualmente.&lt;/strong&gt; Precisamente por
+ * eso. En HU-02 el servicio de KYC extrae del DNI el nombre, el numero y la fecha de
+ * nacimiento; lo que se guarda aqui es el termino de comparacion. Un OCR que lee mal —una
+ * foto borrosa, un reflejo sobre el plastico— produce datos plausibles pero equivocados, y
+ * sin nada contra lo que contrastarlos nadie se entera. Con las dos lecturas, la
+ * discrepancia salta y la solicitud va a revision manual en lugar de crear una identidad
+ * falsa en silencio.
+ *
+ * &lt;p&gt;Va en la solicitud de onboarding y no en {@code persona}: {@code persona} guarda la
+ * identidad verificada, y mezclar en la misma fila lo declarado con lo comprobado haria
+ * imposible saber de donde vino cada dato.
+ *
+ * &lt;p&gt;Todo lo que contiene es dato personal. {@link #toString()} no devuelve ninguno.
+ */
+public record IdentidadDeclarada(String nombres, String apellidos,
+                                 DocumentoDeIdentidad documento,
+                                 FechaDeNacimiento fechaNacimiento) {
+
+    /** Coincide con {@code persona.nombres} en la migracion V2. */
+    private static final int MAXIMO_NOMBRES = 80;
+
+    /** Los dos apellidos juntos, tal como los pide el formulario aprobado. */
+    private static final int MAXIMO_APELLIDOS = 120;
+
+<span class="fc" id="L32">    public IdentidadDeclarada {</span>
+<span class="fc" id="L33">        Objects.requireNonNull(documento, &quot;El documento de identidad es obligatorio.&quot;);</span>
+<span class="fc" id="L34">        Objects.requireNonNull(fechaNacimiento, &quot;La fecha de nacimiento es obligatoria.&quot;);</span>
+
+<span class="fc" id="L36">        nombres = normalizar(nombres, &quot;nombres&quot;, MAXIMO_NOMBRES);</span>
+<span class="fc" id="L37">        apellidos = normalizar(apellidos, &quot;apellidos&quot;, MAXIMO_APELLIDOS);</span>
+<span class="fc" id="L38">    }</span>
+
+    /**
+     * Recorta los extremos y colapsa los espacios interiores. Sin esto, «Ana  Lucia» y
+     * «Ana Lucia» son cadenas distintas, y la comparacion contra lo que lea el OCR fallaria
+     * por un motivo que no tiene nada que ver con la identidad de nadie.
+     */
+    private static String normalizar(String valor, String campo, int maximo) {
+<span class="fc bfc" id="L46" title="All 4 branches covered.">        if (valor == null || valor.isBlank()) {</span>
+<span class="fc" id="L47">            throw new IllegalArgumentException(&quot;El campo &quot; + campo + &quot; es obligatorio.&quot;);</span>
+        }
+<span class="fc" id="L49">        String limpio = valor.trim().replaceAll(&quot;\\s+&quot;, &quot; &quot;);</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (limpio.length() &gt; maximo) {</span>
+<span class="fc" id="L51">            throw new IllegalArgumentException(</span>
+                    &quot;El campo &quot; + campo + &quot; supera los &quot; + maximo + &quot; caracteres.&quot;);
+        }
+<span class="fc" id="L54">        return limpio;</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="fc" id="L59">        return &quot;IdentidadDeclarada[nombres=ocultos, apellidos=ocultos, documento=&quot;</span>
+<span class="fc" id="L60">                + documento.enmascarado() + &quot;]&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

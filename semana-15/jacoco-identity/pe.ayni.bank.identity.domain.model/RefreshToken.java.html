@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RefreshToken.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">RefreshToken.java</span></div><h1>RefreshToken.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Token de renovación, rotativo y agrupado en familias.
+ *
+ * &lt;p&gt;&lt;strong&gt;Qué es una familia.&lt;/strong&gt; Cada inicio de sesión abre una familia. Cada vez
+ * que el token se usa para renovar, se consume y nace otro de la misma familia. Así, la
+ * familia es la sesión: un dispositivo, un navegador, una vez que alguien entró.
+ *
+ * &lt;p&gt;&lt;strong&gt;Para qué sirve.&lt;/strong&gt; Un token de renovación vive siete días y viaja en una
+ * cookie; si alguien lo roba, tiene siete días de acceso. La rotación por sí sola no lo
+ * impide, pero sí lo delata: cuando el ladrón usa el token, el legítimo deja de valer, y
+ * cuando el titular vuelve a renovar presenta un token ya consumido. Eso no puede pasar en
+ * un uso normal —cada token se usa exactamente una vez—, así que es señal inequívoca de que
+ * hay una copia por ahí. La respuesta es invalidar la familia entera: se cae la sesión del
+ * ladrón y la del titular, y el titular vuelve a entrar con su contraseña y su segundo
+ * factor, que el ladrón no tiene. Es el escenario 4 de HU-04.
+ *
+ * &lt;p&gt;&lt;strong&gt;Nunca se guarda el token.&lt;/strong&gt; Lo que se persiste es su huella SHA-256. Una
+ * base de datos filtrada no entrega sesiones activas, del mismo modo que no entrega
+ * contraseñas. Aquí basta SHA-256 y no hace falta Argon2id: el valor es aleatorio de 256
+ * bits, no una palabra que alguien pueda adivinar con un diccionario.
+ */
+public final class RefreshToken {
+
+    /** Vigencia exigida por HU-04. */
+<span class="fc" id="L32">    public static final Duration VIGENCIA = Duration.ofDays(7);</span>
+
+    private final UUID id;
+    private final UUID familiaId;
+    private final UUID usuarioId;
+    private final String huella;
+    private final Instant emitidoEn;
+    private final Instant expiraEn;
+    private final Instant consumidoEn;
+
+    private RefreshToken(UUID id, UUID familiaId, UUID usuarioId, String huella,
+<span class="fc" id="L43">                         Instant emitidoEn, Instant expiraEn, Instant consumidoEn) {</span>
+<span class="fc" id="L44">        this.id = Objects.requireNonNull(id);</span>
+<span class="fc" id="L45">        this.familiaId = Objects.requireNonNull(familiaId);</span>
+<span class="fc" id="L46">        this.usuarioId = Objects.requireNonNull(usuarioId);</span>
+<span class="fc" id="L47">        this.huella = Objects.requireNonNull(huella);</span>
+<span class="fc" id="L48">        this.emitidoEn = Objects.requireNonNull(emitidoEn);</span>
+<span class="fc" id="L49">        this.expiraEn = Objects.requireNonNull(expiraEn);</span>
+<span class="fc" id="L50">        this.consumidoEn = consumidoEn;</span>
+<span class="fc" id="L51">    }</span>
+
+    /** Primer token de una familia nueva: alguien acaba de iniciar sesión. */
+    public static RefreshToken abrirFamilia(UUID id, UUID usuarioId, String huella,
+                                            Instant momento) {
+<span class="fc" id="L56">        return new RefreshToken(id, UUID.randomUUID(), usuarioId, huella,</span>
+<span class="fc" id="L57">                momento, momento.plus(VIGENCIA), null);</span>
+    }
+
+    public static RefreshToken reconstituir(UUID id, UUID familiaId, UUID usuarioId,
+                                            String huella, Instant emitidoEn,
+                                            Instant expiraEn, Instant consumidoEn) {
+<span class="fc" id="L63">        return new RefreshToken(id, familiaId, usuarioId, huella, emitidoEn, expiraEn,</span>
+                consumidoEn);
+    }
+
+    /**
+     * Consume este token y emite el siguiente de la familia.
+     *
+     * &lt;p&gt;El sucesor hereda la caducidad, no la reinicia. Si cada renovación empezara a
+     * contar de nuevo, una sesión renovada cada seis días no caducaría jamás y los siete
+     * días del criterio de aceptación serían decorativos.
+     */
+    public Rotacion rotar(UUID idDelSucesor, String huellaDelSucesor, Instant momento) {
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (estaConsumido()) {</span>
+<span class="fc" id="L76">            throw new ReutilizacionDeRefreshTokenException(familiaId);</span>
+        }
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (haCaducado(momento)) {</span>
+<span class="fc" id="L79">            throw new SesionExpiradaException();</span>
+        }
+
+<span class="fc" id="L82">        RefreshToken consumido = new RefreshToken(id, familiaId, usuarioId, huella,</span>
+                emitidoEn, expiraEn, momento);
+<span class="fc" id="L84">        RefreshToken sucesor = new RefreshToken(idDelSucesor, familiaId, usuarioId,</span>
+                huellaDelSucesor, momento, expiraEn, null);
+
+<span class="fc" id="L87">        return new Rotacion(consumido, sucesor);</span>
+    }
+
+    public boolean estaConsumido() {
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        return consumidoEn != null;</span>
+    }
+
+    public boolean haCaducado(Instant momento) {
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        return !momento.isBefore(expiraEn);</span>
+    }
+
+    public boolean estaVigente(Instant momento) {
+<span class="pc bpc" id="L99" title="2 of 4 branches missed.">        return !estaConsumido() &amp;&amp; !haCaducado(momento);</span>
+    }
+
+    public UUID id() {
+<span class="fc" id="L103">        return id;</span>
+    }
+
+    public UUID familiaId() {
+<span class="fc" id="L107">        return familiaId;</span>
+    }
+
+    public UUID usuarioId() {
+<span class="fc" id="L111">        return usuarioId;</span>
+    }
+
+    public String huella() {
+<span class="fc" id="L115">        return huella;</span>
+    }
+
+    public Instant emitidoEn() {
+<span class="fc" id="L119">        return emitidoEn;</span>
+    }
+
+    public Instant expiraEn() {
+<span class="fc" id="L123">        return expiraEn;</span>
+    }
+
+    public Instant consumidoEn() {
+<span class="fc" id="L127">        return consumidoEn;</span>
+    }
+
+    @Override
+    public boolean equals(Object otro) {
+<span class="pc bpc" id="L132" title="2 of 4 branches missed.">        return otro instanceof RefreshToken token &amp;&amp; id.equals(token.id);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="fc" id="L137">        return id.hashCode();</span>
+    }
+
+    /** Sin la huella: identifica una sesión activa y no tiene por qué salir en una traza. */
+    @Override
+    public String toString() {
+<span class="fc" id="L143">        return &quot;RefreshToken[id=&quot; + id + &quot;, familia=&quot; + familiaId</span>
+<span class="fc" id="L144">                + &quot;, consumido=&quot; + estaConsumido() + &quot;]&quot;;</span>
+    }
+
+    /** El par que resulta de rotar: el que se acaba de gastar y el que lo sustituye. */
+<span class="fc" id="L148">    public record Rotacion(RefreshToken consumido, RefreshToken sucesor) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Usuario.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">Usuario.java</span></div><h1>Usuario.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Raiz del agregado de identidad.
+ *
+ * &lt;p&gt;Inmutable: cada transicion devuelve una instancia nueva en lugar de mutar la actual.
+ * En un sistema financiero eso importa mas que en otros: un objeto que cambia de estado a
+ * mitad de una transaccion, mientras otro hilo lo lee, produce incoherencias que solo
+ * aparecen bajo carga y que son practicamente imposibles de reproducir despues.
+ *
+ * &lt;p&gt;No hay constructor publico. Un usuario se crea por {@link #registrar}, que es lo unico
+ * que garantiza los tres invariantes de HU-01: estado inicial PENDIENTE_VERIFICACION,
+ * consentimiento demostrable y contrasena derivada. Un constructor abierto permitiria
+ * construir un usuario ACTIVO sin KYC, que es exactamente lo que este diseno impide.
+ */
+public final class Usuario {
+
+    private final UUID id;
+    private final CorreoElectronico correo;
+    private final Celular celular;
+    private final ContrasenaCifrada contrasena;
+    private final EstadoUsuario estado;
+    private final Consentimiento consentimiento;
+    private final Instant registradoEn;
+
+    private Usuario(UUID id, CorreoElectronico correo, Celular celular,
+                    ContrasenaCifrada contrasena, EstadoUsuario estado,
+<span class="fc" id="L32">                    Consentimiento consentimiento, Instant registradoEn) {</span>
+<span class="fc" id="L33">        this.id = Objects.requireNonNull(id);</span>
+<span class="fc" id="L34">        this.correo = Objects.requireNonNull(correo);</span>
+<span class="fc" id="L35">        this.celular = Objects.requireNonNull(celular);</span>
+<span class="fc" id="L36">        this.contrasena = Objects.requireNonNull(contrasena);</span>
+<span class="fc" id="L37">        this.estado = Objects.requireNonNull(estado);</span>
+<span class="fc" id="L38">        this.consentimiento = Objects.requireNonNull(consentimiento);</span>
+<span class="fc" id="L39">        this.registradoEn = Objects.requireNonNull(registradoEn);</span>
+<span class="fc" id="L40">    }</span>
+
+    /**
+     * Registra un visitante. Queda en PENDIENTE_VERIFICACION: existe, pero no opera hasta
+     * superar el KYC.
+     */
+    public static Usuario registrar(UUID id, CorreoElectronico correo, Celular celular,
+                                    ContrasenaCifrada contrasena, Consentimiento consentimiento,
+                                    Instant momento) {
+<span class="fc" id="L49">        return new Usuario(id, correo, celular, contrasena,</span>
+                EstadoUsuario.PENDIENTE_VERIFICACION, consentimiento, momento);
+    }
+
+    /**
+     * Reconstruye un usuario ya persistido. Lo usa exclusivamente el adaptador de
+     * persistencia: a diferencia de {@link #registrar}, admite cualquier estado, porque
+     * reconstruir no es crear y la base de datos ya contiene usuarios ACTIVOS.
+     */
+    public static Usuario reconstituir(UUID id, CorreoElectronico correo, Celular celular,
+                                       ContrasenaCifrada contrasena, EstadoUsuario estado,
+                                       Consentimiento consentimiento, Instant registradoEn) {
+<span class="fc" id="L61">        return new Usuario(id, correo, celular, contrasena, estado, consentimiento, registradoEn);</span>
+    }
+
+    /** Transicion tras un KYC aprobado. */
+    public Usuario activar() {
+<span class="fc bfc" id="L66" title="All 4 branches covered.">        if (estado != EstadoUsuario.PENDIENTE_VERIFICACION &amp;&amp; estado != EstadoUsuario.EN_REVISION) {</span>
+<span class="fc" id="L67">            throw new TransicionDeEstadoInvalidaException(estado, EstadoUsuario.ACTIVO);</span>
+        }
+<span class="fc" id="L69">        return new Usuario(id, correo, celular, contrasena,</span>
+                EstadoUsuario.ACTIVO, consentimiento, registradoEn);
+    }
+
+    /** Transicion tras un KYC que no alcanza el umbral de similitud. */
+    public Usuario derivarARevision() {
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (estado != EstadoUsuario.PENDIENTE_VERIFICACION) {</span>
+<span class="fc" id="L76">            throw new TransicionDeEstadoInvalidaException(estado, EstadoUsuario.EN_REVISION);</span>
+        }
+<span class="fc" id="L78">        return new Usuario(id, correo, celular, contrasena,</span>
+                EstadoUsuario.EN_REVISION, consentimiento, registradoEn);
+    }
+
+    /**
+     * HU-21: la contrasena nueva tras una recuperacion. No cambia el estado: recuperar la
+     * contrasena no desbloquea ni activa a nadie, solo sustituye la credencial.
+     */
+    public Usuario cambiarContrasena(ContrasenaCifrada nueva) {
+<span class="fc" id="L87">        return new Usuario(id, correo, celular, nueva, estado, consentimiento, registradoEn);</span>
+    }
+
+    public Usuario bloquear() {
+<span class="fc" id="L91">        return new Usuario(id, correo, celular, contrasena,</span>
+                EstadoUsuario.BLOQUEADO, consentimiento, registradoEn);
+    }
+
+    public UUID id() {
+<span class="fc" id="L96">        return id;</span>
+    }
+
+    public CorreoElectronico correo() {
+<span class="fc" id="L100">        return correo;</span>
+    }
+
+    public Celular celular() {
+<span class="fc" id="L104">        return celular;</span>
+    }
+
+    public ContrasenaCifrada contrasena() {
+<span class="fc" id="L108">        return contrasena;</span>
+    }
+
+    public EstadoUsuario estado() {
+<span class="fc" id="L112">        return estado;</span>
+    }
+
+    public Consentimiento consentimiento() {
+<span class="fc" id="L116">        return consentimiento;</span>
+    }
+
+    public Instant registradoEn() {
+<span class="fc" id="L120">        return registradoEn;</span>
+    }
+
+    public boolean puedeOperar() {
+<span class="fc" id="L124">        return estado.puedeOperar();</span>
+    }
+
+    @Override
+    public boolean equals(Object otro) {
+        // Identidad por id y no por atributos: es una entidad. Dos instancias con el mismo
+        // id son la misma persona aunque una este ACTIVA y la otra sea una lectura anterior.
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">        if (this == otro) {</span>
+<span class="nc" id="L132">            return true;</span>
+        }
+<span class="fc bfc" id="L134" title="All 4 branches covered.">        return otro instanceof Usuario usuario &amp;&amp; id.equals(usuario.id);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="fc" id="L139">        return id.hashCode();</span>
+    }
+
+    /**
+     * Sin correo, sin celular y sin derivacion de la contrasena. Este {@code toString()} va
+     * a acabar en un log: es lo que imprime cualquier traza de excepcion que lleve un
+     * usuario dentro. Lo que no aparezca aqui no puede filtrarse por esa via.
+     */
+    @Override
+    public String toString() {
+<span class="fc" id="L149">        return &quot;Usuario[id=&quot; + id + &quot;, estado=&quot; + estado + &quot;]&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

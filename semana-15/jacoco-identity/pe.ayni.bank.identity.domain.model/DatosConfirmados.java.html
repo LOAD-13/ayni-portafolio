@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DatosConfirmados.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">DatosConfirmados.java</span></div><h1>DatosConfirmados.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.time.LocalDate;
+
+/**
+ * Lo que el titular envia al confirmar la lectura de su DNI.
+ *
+ * &lt;p&gt;El numero puede venir vacio: la pantalla lo muestra enmascarado y solo lo pide si el
+ * titular dice que esta mal. Vacio significa «el que se leyo es correcto».
+ */
+<span class="fc" id="L11">public record DatosConfirmados(String numero, String nombres, String apellidos,</span>
+                               LocalDate fechaNacimiento, String sexo, LocalDate fechaEmision) {
+
+    /** Los datos completos, tomando de la lectura lo que el titular no reescribio. */
+    public DatosDelDni completarCon(DatosDelDni leidos) {
+<span class="fc bfc" id="L16" title="All 4 branches covered.">        String numeroFinal = numero == null || numero.isBlank() ? leidos.numero() : numero;</span>
+<span class="fc" id="L17">        return new DatosDelDni(numeroFinal, nombres, apellidos, fechaNacimiento, sexo, fechaEmision);</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="nc" id="L22">        return &quot;DatosConfirmados[oculto]&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DesafioPorCodigoEntity.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.persistence.entity</a> &gt; <span class="el_source">DesafioPorCodigoEntity.java</span></div><h1>DesafioPorCodigoEntity.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.persistence.entity;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import pe.ayni.bank.identity.domain.model.DesafioPorCodigo;
+import pe.ayni.bank.identity.domain.model.TipoDeSegundoFactor;
+
+/** Entidad JPA para la tabla desafio_por_codigo (HU-22 / AYNI-128). */
+@Entity
+@Table(name = &quot;desafio_por_codigo&quot;)
+public class DesafioPorCodigoEntity {
+
+    @Id
+    private UUID id;
+
+    @Column(name = &quot;usuario_id&quot;, nullable = false)
+    private UUID usuarioId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = &quot;tipo_factor&quot;, nullable = false)
+    private TipoDeSegundoFactor tipoFactor;
+
+    @Column(name = &quot;hash_codigo&quot;, nullable = false)
+    private String hashCodigo;
+
+    @Column(name = &quot;intentos_realizados&quot;, nullable = false)
+    private int intentosRealizados;
+
+    @Column(name = &quot;creado_en&quot;, nullable = false)
+    private Instant creadoEn;
+
+    @Column(name = &quot;expira_en&quot;, nullable = false)
+    private Instant expiraEn;
+
+    @Column(name = &quot;verificado_en&quot;)
+    private Instant verificadoEn;
+
+<span class="fc" id="L46">    public DesafioPorCodigoEntity() {</span>
+        // Constructor sin argumentos exigido por la especificación JPA
+<span class="fc" id="L48">    }</span>
+
+    public static DesafioPorCodigoEntity desdeDominio(DesafioPorCodigo d) {
+<span class="fc" id="L51">        DesafioPorCodigoEntity e = new DesafioPorCodigoEntity();</span>
+<span class="fc" id="L52">        e.id = d.id();</span>
+<span class="fc" id="L53">        e.usuarioId = d.usuarioId();</span>
+<span class="fc" id="L54">        e.tipoFactor = d.tipoFactor();</span>
+<span class="fc" id="L55">        e.hashCodigo = d.hashCodigo();</span>
+<span class="fc" id="L56">        e.intentosRealizados = d.intentosRealizados();</span>
+<span class="fc" id="L57">        e.creadoEn = d.creadoEn();</span>
+<span class="fc" id="L58">        e.expiraEn = d.expiraEn();</span>
+<span class="fc" id="L59">        e.verificadoEn = d.verificadoEn();</span>
+<span class="fc" id="L60">        return e;</span>
+    }
+
+    public DesafioPorCodigo aDominio() {
+<span class="fc" id="L64">        return DesafioPorCodigo.reconstituir(</span>
+                id, usuarioId, tipoFactor, hashCodigo, intentosRealizados,
+                creadoEn, expiraEn, verificadoEn);
+    }
+
+<span class="fc" id="L69">    public UUID getId() { return id; }</span>
+<span class="fc" id="L70">    public void setId(UUID id) { this.id = id; }</span>
+<span class="fc" id="L71">    public UUID getUsuarioId() { return usuarioId; }</span>
+<span class="fc" id="L72">    public void setUsuarioId(UUID usuarioId) { this.usuarioId = usuarioId; }</span>
+<span class="fc" id="L73">    public TipoDeSegundoFactor getTipoFactor() { return tipoFactor; }</span>
+<span class="fc" id="L74">    public void setTipoFactor(TipoDeSegundoFactor tipoFactor) { this.tipoFactor = tipoFactor; }</span>
+<span class="fc" id="L75">    public String getHashCodigo() { return hashCodigo; }</span>
+<span class="fc" id="L76">    public void setHashCodigo(String hashCodigo) { this.hashCodigo = hashCodigo; }</span>
+<span class="fc" id="L77">    public int getIntentosRealizados() { return intentosRealizados; }</span>
+<span class="fc" id="L78">    public void setIntentosRealizados(int intentosRealizados) { this.intentosRealizados = intentosRealizados; }</span>
+<span class="fc" id="L79">    public Instant getCreadoEn() { return creadoEn; }</span>
+<span class="fc" id="L80">    public void setCreadoEn(Instant creadoEn) { this.creadoEn = creadoEn; }</span>
+<span class="fc" id="L81">    public Instant getExpiraEn() { return expiraEn; }</span>
+<span class="fc" id="L82">    public void setExpiraEn(Instant expiraEn) { this.expiraEn = expiraEn; }</span>
+<span class="fc" id="L83">    public Instant getVerificadoEn() { return verificadoEn; }</span>
+<span class="fc" id="L84">    public void setVerificadoEn(Instant verificadoEn) { this.verificadoEn = verificadoEn; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

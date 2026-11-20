@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CifradorAes256Gcm.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.crypto</a> &gt; <span class="el_source">CifradorAes256Gcm.java</span></div><h1>CifradorAes256Gcm.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.crypto;
+
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import java.util.Base64;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.port.out.CifradorDeDatosPort;
+
+/**
+ * Adaptador de {@link CifradorDeDatosPort} sobre AES-256 en modo GCM.
+ *
+ * &lt;p&gt;&lt;strong&gt;Por que GCM y no CBC.&lt;/strong&gt; GCM es cifrado autenticado: junto al
+ * criptograma produce una etiqueta que se verifica al descifrar. Si alguien con acceso a la
+ * base de datos altera un byte del numero de documento, el descifrado falla en lugar de
+ * devolver basura silenciosamente. CBC no detecta esa manipulacion, y en un sistema
+ * financiero eso no es un detalle.
+ *
+ * &lt;p&gt;&lt;strong&gt;El vector de inicializacion.&lt;/strong&gt; Se genera uno aleatorio de doce bytes en
+ * cada cifrado y viaja delante del criptograma. Reutilizar un IV con GCM no filtra un
+ * mensaje: rompe el modo entero y permite recuperar la clave de autenticacion. Por eso
+ * nunca es fijo ni deriva del dato.
+ *
+ * &lt;p&gt;La consecuencia practica es que dos personas con el mismo documento producen
+ * criptogramas distintos, asi que &lt;strong&gt;la columna cifrada no sirve para buscar ni para
+ * imponer unicidad&lt;/strong&gt;. Para eso estan los ultimos cuatro digitos en claro y, cuando
+ * HU-02 verifique la identidad, la comprobacion de duplicados sobre {@code persona}.
+ *
+ * &lt;p&gt;El prefijo {@code v1:} identifica el esquema. Cuando haya que rotar la clave o cambiar
+ * el algoritmo, el criptograma dice con que se cifro y se puede descifrar lo antiguo
+ * mientras se escribe lo nuevo, sin una migracion a ciegas.
+ */
+@Component
+public class CifradorAes256Gcm implements CifradorDeDatosPort {
+
+    private static final String ESQUEMA = &quot;v1:&quot;;
+    private static final String ALGORITMO = &quot;AES/GCM/NoPadding&quot;;
+    private static final int LONGITUD_IV = 12;
+    private static final int LONGITUD_ETIQUETA_BITS = 128;
+    private static final int LONGITUD_CLAVE_BYTES = 32;
+
+    private final SecretKeySpec clave;
+<span class="fc" id="L50">    private final SecureRandom aleatorio = new SecureRandom();</span>
+
+<span class="fc" id="L52">    public CifradorAes256Gcm(@Value(&quot;${ayni.cifrado.clave}&quot;) String claveBase64) {</span>
+<span class="fc" id="L53">        byte[] bytes = Base64.getDecoder().decode(claveBase64);</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (bytes.length != LONGITUD_CLAVE_BYTES) {</span>
+            // Falla al arrancar y no al primer registro. Una clave corta produciria un
+            // servicio que parece sano hasta que alguien intenta darse de alta.
+<span class="fc" id="L57">            throw new IllegalStateException(</span>
+                    &quot;La clave de cifrado debe tener 32 bytes (256 bits) en Base64.&quot;);
+        }
+<span class="fc" id="L60">        this.clave = new SecretKeySpec(bytes, &quot;AES&quot;);</span>
+<span class="fc" id="L61">    }</span>
+
+    @Override
+    public String cifrar(String enClaro) {
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (enClaro == null) {</span>
+<span class="fc" id="L66">            return null;</span>
+        }
+        try {
+<span class="fc" id="L69">            byte[] iv = new byte[LONGITUD_IV];</span>
+<span class="fc" id="L70">            aleatorio.nextBytes(iv);</span>
+
+<span class="fc" id="L72">            Cipher cifrador = Cipher.getInstance(ALGORITMO);</span>
+<span class="fc" id="L73">            cifrador.init(Cipher.ENCRYPT_MODE, clave,</span>
+                    new GCMParameterSpec(LONGITUD_ETIQUETA_BITS, iv));
+<span class="fc" id="L75">            byte[] criptograma = cifrador.doFinal(enClaro.getBytes(StandardCharsets.UTF_8));</span>
+
+<span class="fc" id="L77">            byte[] juntos = new byte[iv.length + criptograma.length];</span>
+<span class="fc" id="L78">            System.arraycopy(iv, 0, juntos, 0, iv.length);</span>
+<span class="fc" id="L79">            System.arraycopy(criptograma, 0, juntos, iv.length, criptograma.length);</span>
+
+<span class="fc" id="L81">            return ESQUEMA + Base64.getEncoder().encodeToString(juntos);</span>
+<span class="nc" id="L82">        } catch (GeneralSecurityException e) {</span>
+            // Sin el dato en el mensaje: esta excepcion acaba en un log.
+<span class="nc" id="L84">            throw new IllegalStateException(&quot;No se pudo cifrar el dato personal.&quot;, e);</span>
+        }
+    }
+
+    @Override
+    public String descifrar(String criptograma) {
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        if (criptograma == null) {</span>
+<span class="fc" id="L91">            return null;</span>
+        }
+<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (!criptograma.startsWith(ESQUEMA)) {</span>
+<span class="fc" id="L94">            throw new IllegalStateException(&quot;El criptograma no declara un esquema conocido.&quot;);</span>
+        }
+        try {
+<span class="fc" id="L97">            byte[] juntos = Base64.getDecoder().decode(criptograma.substring(ESQUEMA.length()));</span>
+
+<span class="fc" id="L99">            Cipher descifrador = Cipher.getInstance(ALGORITMO);</span>
+<span class="fc" id="L100">            descifrador.init(Cipher.DECRYPT_MODE, clave,</span>
+                    new GCMParameterSpec(LONGITUD_ETIQUETA_BITS, juntos, 0, LONGITUD_IV));
+
+<span class="fc" id="L103">            byte[] claro = descifrador.doFinal(juntos, LONGITUD_IV, juntos.length - LONGITUD_IV);</span>
+<span class="fc" id="L104">            return new String(claro, StandardCharsets.UTF_8);</span>
+<span class="fc" id="L105">        } catch (GeneralSecurityException e) {</span>
+<span class="fc" id="L106">            throw new IllegalStateException(&quot;No se pudo descifrar el dato personal.&quot;, e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

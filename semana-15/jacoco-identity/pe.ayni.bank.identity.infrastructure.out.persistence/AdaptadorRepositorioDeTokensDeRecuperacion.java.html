@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdaptadorRepositorioDeTokensDeRecuperacion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.persistence</a> &gt; <span class="el_source">AdaptadorRepositorioDeTokensDeRecuperacion.java</span></div><h1>AdaptadorRepositorioDeTokensDeRecuperacion.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.persistence;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.TokenDeRecuperacion;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeTokensDeRecuperacionPort;
+
+/** Implementa {@link RepositorioDeTokensDeRecuperacionPort} sobre JPA. */
+@Repository
+public class AdaptadorRepositorioDeTokensDeRecuperacion implements RepositorioDeTokensDeRecuperacionPort {
+
+    private final TokenDeRecuperacionJpaRepository repositorio;
+
+<span class="fc" id="L19">    AdaptadorRepositorioDeTokensDeRecuperacion(TokenDeRecuperacionJpaRepository repositorio) {</span>
+<span class="fc" id="L20">        this.repositorio = repositorio;</span>
+<span class="fc" id="L21">    }</span>
+
+    @Override
+    public void guardar(TokenDeRecuperacion token) {
+<span class="fc" id="L25">        repositorio.save(new TokenDeRecuperacionEntity(token.id(), token.usuarioId(), token.huella(),</span>
+<span class="fc" id="L26">                token.emitidoEn(), token.expiraEn(), token.usadoEn()));</span>
+<span class="fc" id="L27">    }</span>
+
+    @Override
+    public Optional&lt;TokenDeRecuperacion&gt; buscarPorHuella(String huella) {
+<span class="fc" id="L31">        return repositorio.findByHuellaAndAnuladoEnIsNull(huella)</span>
+<span class="fc" id="L32">                .map(fila -&gt; TokenDeRecuperacion.reconstituir(fila.getId(), fila.getUsuarioId(),</span>
+<span class="fc" id="L33">                        fila.getHuella(), fila.getEmitidoEn(), fila.getExpiraEn(), fila.getUsadoEn()));</span>
+    }
+
+    @Override
+    public long contarEmitidosDesde(UUID usuarioId, Instant desde) {
+<span class="fc" id="L38">        return repositorio.countByUsuarioIdAndEmitidoEnGreaterThanEqual(usuarioId, desde);</span>
+    }
+
+    @Override
+    @Transactional
+    public void anularPendientesDe(UUID usuarioId, Instant momento) {
+<span class="fc" id="L44">        repositorio.anularPendientesDe(usuarioId, momento);</span>
+<span class="fc" id="L45">    }</span>
+
+    @Override
+    @Transactional
+    public boolean marcarUsado(UUID tokenId, Instant momento) {
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        return repositorio.marcarUsado(tokenId, momento) == 1;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

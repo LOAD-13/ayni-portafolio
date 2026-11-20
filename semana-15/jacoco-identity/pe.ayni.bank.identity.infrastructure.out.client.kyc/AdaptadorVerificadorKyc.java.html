@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdaptadorVerificadorKyc.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.client.kyc</a> &gt; <span class="el_source">AdaptadorVerificadorKyc.java</span></div><h1>AdaptadorVerificadorKyc.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.client.kyc;
+
+import java.util.Optional;
+
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+
+import pe.ayni.bank.identity.domain.model.DatosDelDni;
+import pe.ayni.bank.identity.domain.model.EvaluacionDeCaptura;
+import pe.ayni.bank.identity.domain.model.FuenteDeLectura;
+import pe.ayni.bank.identity.domain.model.KycServiceNoDisponibleException;
+import pe.ayni.bank.identity.domain.model.LecturaDelDni;
+import pe.ayni.bank.identity.domain.model.MotivoDeRechazoDeCaptura;
+import pe.ayni.bank.identity.domain.model.TipoDeDocumentoKyc;
+import pe.ayni.bank.identity.domain.port.out.VerificadorKycPort;
+import pe.ayni.bank.identity.infrastructure.out.client.kyc.api.DocumentosApi;
+import pe.ayni.bank.identity.infrastructure.out.client.kyc.model.DatosExtraidos;
+import pe.ayni.bank.identity.infrastructure.out.client.kyc.model.EvaluacionRequest;
+import pe.ayni.bank.identity.infrastructure.out.client.kyc.model.EvaluacionResponse;
+import pe.ayni.bank.identity.infrastructure.out.client.kyc.model.ExtraccionRequest;
+import pe.ayni.bank.identity.infrastructure.out.client.kyc.model.ExtraccionResponse;
+import pe.ayni.bank.identity.infrastructure.out.client.kyc.model.LadoDelDocumento;
+
+/**
+ * Implementa VerificadorKycPort envolviendo DocumentosApi (cliente generado desde
+ * {@code contracts/kyc-service.openapi.yaml}) con Retry + CircuitBreaker (ADR-0020, ADR-0028).
+ *
+ * &lt;p&gt;&lt;strong&gt;El orden de las anotaciones importa, y no es el que aplica por
+ * defecto.&lt;/strong&gt; Se necesita CircuitBreaker decorando a Retry (afuera),
+ * no al reves: si los reintentos internos fallan todos, CircuitBreaker
+ * debe ver UNA sola llamada fallida. Se confirmo experimentalmente que el
+ * orden por defecto de resilience4j-spring-boot3 2.4.0 es el contrario, asi
+ * que {@code circuit-breaker-aspect-order}/{@code retry-aspect-order} se
+ * fijan explicitamente en application.yml. Ver ADR-0020.
+ *
+ * &lt;p&gt;&lt;strong&gt;El fallback se dispara para CUALQUIER excepcion&lt;/strong&gt; que
+ * propague el metodo decorado, sin importar {@code record-exceptions}/
+ * {@code ignore-exceptions} (esas propiedades solo afectan las metricas del
+ * circuito, no si el fallback se invoca). Por eso {@link #relanzarONoDisponible}
+ * distingue el tipo de causa en vez de asumir que todo error implica que el
+ * servicio no esta disponible.
+ */
+@Component
+public class AdaptadorVerificadorKyc implements VerificadorKycPort {
+
+<span class="fc" id="L52">    private static final Logger log = LoggerFactory.getLogger(AdaptadorVerificadorKyc.class);</span>
+
+    private final DocumentosApi documentosApi;
+    private final DocumentosApi documentosApiDeExtraccion;
+
+    /**
+     * Dos clientes porque las dos operaciones no tienen la misma espera: evaluar una foto es
+     * inmediato (10 s de timeout), leerla con OCR no (ver ConfiguracionDelClienteKyc).
+     */
+    public AdaptadorVerificadorKyc(DocumentosApi documentosApi,
+<span class="fc" id="L62">                                   @Qualifier(&quot;documentosApiDeExtraccion&quot;) DocumentosApi documentosApiDeExtraccion) {</span>
+<span class="fc" id="L63">        this.documentosApi = documentosApi;</span>
+<span class="fc" id="L64">        this.documentosApiDeExtraccion = documentosApiDeExtraccion;</span>
+<span class="fc" id="L65">    }</span>
+
+    @Override
+    @CircuitBreaker(name = &quot;kycService&quot;, fallbackMethod = &quot;alNoPoderEvaluar&quot;)
+    @Retry(name = &quot;kycService&quot;)
+    public EvaluacionDeCaptura evaluar(String claveDeObjeto, TipoDeDocumentoKyc lado) {
+<span class="fc" id="L71">        EvaluacionResponse respuesta = documentosApi.evaluarCaptura(new EvaluacionRequest()</span>
+<span class="fc" id="L72">                .documentKey(claveDeObjeto)</span>
+<span class="fc" id="L73">                .lado(LadoDelDocumento.fromValue(lado.name())));</span>
+
+<span class="fc bfc" id="L75" title="All 2 branches covered.">        if (Boolean.TRUE.equals(respuesta.getAceptada())) {</span>
+<span class="fc" id="L76">            return EvaluacionDeCaptura.aprobada();</span>
+        }
+        // Un rechazo sin motivo no deberia llegar (el contrato lo exige), pero si llega no se
+        // acepta la foto: se le pide al solicitante que la repita como si no fuera un DNI.
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">        MotivoDeRechazoDeCaptura motivo = respuesta.getMotivoRechazo() == null</span>
+<span class="nc" id="L81">                ? MotivoDeRechazoDeCaptura.NO_ES_DNI</span>
+<span class="fc" id="L82">                : MotivoDeRechazoDeCaptura.valueOf(respuesta.getMotivoRechazo().getValue());</span>
+<span class="fc" id="L83">        return EvaluacionDeCaptura.rechazada(motivo);</span>
+    }
+
+    @Override
+    @CircuitBreaker(name = &quot;kycService&quot;, fallbackMethod = &quot;alNoPoderExtraer&quot;)
+    @Retry(name = &quot;kycService&quot;)
+    public Optional&lt;LecturaDelDni&gt; extraer(String claveAnverso, String claveReverso) {
+<span class="fc" id="L90">        ExtraccionResponse respuesta = documentosApiDeExtraccion.extraerDatos(new ExtraccionRequest()</span>
+<span class="fc" id="L91">                .anversoDocumentKey(claveAnverso)</span>
+<span class="fc" id="L92">                .reversoDocumentKey(claveReverso));</span>
+
+<span class="pc bpc" id="L94" title="1 of 4 branches missed.">        if (!Boolean.TRUE.equals(respuesta.getLegible()) || respuesta.getDatos() == null) {</span>
+<span class="fc" id="L95">            return Optional.empty();</span>
+        }
+<span class="fc" id="L97">        return aLectura(respuesta.getDatos());</span>
+    }
+
+    /**
+     * Datos que no pasan las reglas del dominio (un sexo &quot;&lt;&quot; del MRZ, un numero que no son ocho
+     * digitos) cuentan como una lectura fallida: el solicitante repite la foto, en lugar de
+     * recibir un error tecnico.
+     */
+    private static Optional&lt;LecturaDelDni&gt; aLectura(DatosExtraidos datos) {
+        // El contrato marca la fuente como obligatoria, pero lo que llega por la red no se
+        // da por bueno: sin fuente no hay lectura.
+<span class="fc" id="L108">        Optional&lt;FuenteDeLectura&gt; fuente = Optional.ofNullable(datos.getFuente())</span>
+<span class="fc" id="L109">                .map(f -&gt; FuenteDeLectura.valueOf(f.getValue()));</span>
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">        if (fuente.isEmpty()) {</span>
+<span class="nc" id="L111">            return Optional.empty();</span>
+        }
+        try {
+<span class="fc" id="L114">            DatosDelDni dni = new DatosDelDni(datos.getDni(), datos.getNombres(), datos.getApellidos(),</span>
+<span class="fc" id="L115">                    datos.getFechaNacimiento(), datos.getSexo(), datos.getFechaEmision());</span>
+<span class="fc" id="L116">            return Optional.of(new LecturaDelDni(dni, fuente.get(),</span>
+<span class="fc" id="L117">                    Boolean.TRUE.equals(datos.getConfiable())));</span>
+<span class="fc" id="L118">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L119">            log.warn(&quot;kyc-service devolvio datos del DNI que no cumplen las reglas del dominio: {}&quot;, e.getMessage());</span>
+<span class="fc" id="L120">            return Optional.empty();</span>
+        }
+    }
+
+    /**
+     * Firmas exigidas por Resilience4j: mismos parametros del metodo decorado mas un
+     * {@link Throwable} final.
+     */
+    private EvaluacionDeCaptura alNoPoderEvaluar(String claveDeObjeto, TipoDeDocumentoKyc lado, Throwable causa) {
+<span class="fc" id="L129">        throw relanzarONoDisponible(causa);</span>
+    }
+
+    private Optional&lt;LecturaDelDni&gt; alNoPoderExtraer(String claveAnverso, String claveReverso, Throwable causa) {
+<span class="fc" id="L133">        throw relanzarONoDisponible(causa);</span>
+    }
+
+    /**
+     * Un {@link HttpClientErrorException} (4xx) no es un problema de disponibilidad del
+     * servicio — es una peticion mal formada (una clave que no existe en el bucket) — asi
+     * que se relanza tal cual, sin reintento (ya excluido de {@code retry-exceptions}) ni
+     * conversion a &quot;servicio no disponible&quot;. Cualquier otra causa (5xx, timeout, error de
+     * conexion, o {@code CallNotPermittedException} con el circuito abierto) si se traduce a
+     * {@link KycServiceNoDisponibleException}.
+     */
+    private static RuntimeException relanzarONoDisponible(Throwable causa) {
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        if (causa instanceof HttpClientErrorException errorDeCliente) {</span>
+<span class="fc" id="L146">            return errorDeCliente;</span>
+        }
+<span class="fc" id="L148">        return new KycServiceNoDisponibleException(</span>
+                &quot;kyc-service no respondio tras agotar los reintentos configurados.&quot;, causa);
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SegundoFactor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">SegundoFactor.java</span></div><h1>SegundoFactor.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * El segundo factor de un usuario: su secreto TOTP y si llego a confirmarlo.
+ *
+ * &lt;p&gt;&lt;strong&gt;Por que hay un estado «sin confirmar».&lt;/strong&gt; Dar de alta el segundo factor
+ * son dos gestos: el servidor genera el secreto y el usuario lo escanea, y despues el
+ * usuario teclea un codigo para demostrar que su aplicacion lo guardo bien. Si se diera por
+ * confirmado tras el primero, alguien que cierra la pantalla antes de escanear se quedaria
+ * con un segundo factor activo que no puede generar codigos: sin acceso, y sin forma de
+ * recuperarlo que no sea soporte.
+ *
+ * &lt;p&gt;Mientras no este confirmado, el secreto se puede regenerar. Una vez confirmado, no:
+ * cambiarlo exigiria autenticarse, y eso es otra historia de usuario.
+ */
+public final class SegundoFactor {
+
+    private final UUID usuarioId;
+    private final SecretoTotp secreto;
+    private final Instant creadoEn;
+    private final Instant confirmadoEn;
+
+    private SegundoFactor(UUID usuarioId, SecretoTotp secreto, Instant creadoEn,
+<span class="fc" id="L28">                          Instant confirmadoEn) {</span>
+<span class="fc" id="L29">        this.usuarioId = Objects.requireNonNull(usuarioId);</span>
+<span class="fc" id="L30">        this.secreto = Objects.requireNonNull(secreto);</span>
+<span class="fc" id="L31">        this.creadoEn = Objects.requireNonNull(creadoEn);</span>
+<span class="fc" id="L32">        this.confirmadoEn = confirmadoEn;</span>
+<span class="fc" id="L33">    }</span>
+
+    public static SegundoFactor inscribir(UUID usuarioId, SecretoTotp secreto, Instant momento) {
+<span class="fc" id="L36">        return new SegundoFactor(usuarioId, secreto, momento, null);</span>
+    }
+
+    public static SegundoFactor reconstituir(UUID usuarioId, SecretoTotp secreto,
+                                             Instant creadoEn, Instant confirmadoEn) {
+<span class="fc" id="L41">        return new SegundoFactor(usuarioId, secreto, creadoEn, confirmadoEn);</span>
+    }
+
+    public SegundoFactor confirmar(Instant momento) {
+<span class="pc bpc" id="L45" title="1 of 2 branches missed.">        if (estaConfirmado()) {</span>
+<span class="nc" id="L46">            return this;</span>
+        }
+<span class="fc" id="L48">        return new SegundoFactor(usuarioId, secreto, creadoEn, momento);</span>
+    }
+
+    public boolean estaConfirmado() {
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        return confirmadoEn != null;</span>
+    }
+
+    public UUID usuarioId() {
+<span class="fc" id="L56">        return usuarioId;</span>
+    }
+
+    public SecretoTotp secreto() {
+<span class="fc" id="L60">        return secreto;</span>
+    }
+
+    public Instant creadoEn() {
+<span class="fc" id="L64">        return creadoEn;</span>
+    }
+
+    public Instant confirmadoEn() {
+<span class="fc" id="L68">        return confirmadoEn;</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="nc" id="L73">        return &quot;SegundoFactor[usuarioId=&quot; + usuarioId + &quot;, confirmado=&quot; + estaConfirmado() + &quot;]&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

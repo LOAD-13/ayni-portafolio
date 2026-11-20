@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MinioAlmacenDeDocumentos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.storage</a> &gt; <span class="el_source">MinioAlmacenDeDocumentos.java</span></div><h1>MinioAlmacenDeDocumentos.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.storage;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import io.minio.GetObjectArgs;
+import io.minio.MinioClient;
+import io.minio.PostPolicy;
+import io.minio.RemoveObjectArgs;
+import io.minio.StatObjectArgs;
+import io.minio.StatObjectResponse;
+import io.minio.errors.ErrorResponseException;
+import io.minio.errors.MinioException;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.model.ObjetoAlmacenado;
+import pe.ayni.bank.identity.domain.model.UrlDeSubida;
+import pe.ayni.bank.identity.domain.port.out.AlmacenDeDocumentosPort;
+
+/**
+ * Firma URLs pre-firmadas contra MinIO (compatible S3). Migrar a AWS S3 real
+ * es cambiar {@code ayni.minio.endpoint} — ver diseno-base.md §4.1.
+ *
+ * &lt;p&gt;El calculo de la firma en si es local (HMAC-SHA256), pero
+ * {@code getPresignedPostFormData} SI necesita conocer la region del bucket:
+ * sin fijarla explicitamente en el {@code MinioClient} (ver
+ * {@code ConfiguracionDeMinio}), el SDK la resuelve con una llamada de red
+ * (GetBucketLocation) antes de firmar. Con la region fijada, no hay
+ * round-trip y el unico fallo realista es una configuracion invalida de
+ * credenciales, no una caida del servidor.
+ */
+@Component
+public class MinioAlmacenDeDocumentos implements AlmacenDeDocumentosPort {
+
+    /** Ver diseno-base.md §4.1: &quot;URLs pre-firmadas de 5 minutos&quot;. */
+<span class="fc" id="L49">    private static final Duration VIGENCIA = Duration.ofMinutes(5);</span>
+
+    private final MinioClient minioClient;
+    private final MinioClient minioClientPublico;
+    private final String endpointPublico;
+    private final String bucket;
+    private final Clock reloj;
+
+    public MinioAlmacenDeDocumentos(MinioClient minioClient,
+                                    @Qualifier(&quot;minioClientPublico&quot;) MinioClient minioClientPublico,
+                                    @Value(&quot;${ayni.minio.endpoint-publico}&quot;) String endpointPublico,
+                                    @Value(&quot;${ayni.minio.bucket-kyc}&quot;) String bucket,
+<span class="fc" id="L61">                                    Clock reloj) {</span>
+<span class="fc" id="L62">        this.minioClient = minioClient;</span>
+<span class="fc" id="L63">        this.minioClientPublico = minioClientPublico;</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">        this.endpointPublico = endpointPublico.endsWith(&quot;/&quot;)</span>
+<span class="fc" id="L65">                ? endpointPublico.substring(0, endpointPublico.length() - 1)</span>
+<span class="fc" id="L66">                : endpointPublico;</span>
+<span class="fc" id="L67">        this.bucket = bucket;</span>
+<span class="fc" id="L68">        this.reloj = reloj;</span>
+<span class="fc" id="L69">    }</span>
+
+    /**
+     * Politica POST firmada con el cliente publico (la URL la resuelve el navegador).
+     *
+     * &lt;p&gt;La politica exige la clave exacta, el tipo de contenido exacto y un tamano entre 1
+     * byte y el maximo: MinIO rechaza con 403 cualquier subida que no los cumpla.
+     */
+    @Override
+    public UrlDeSubida generarUrlDeSubida(String claveDeObjeto, String tipoDeContenido, long tamanoMaximoBytes) {
+<span class="fc" id="L79">        Instant expiraEn = reloj.instant().plus(VIGENCIA);</span>
+<span class="fc" id="L80">        PostPolicy politica = new PostPolicy(bucket, expiraEn.atZone(ZoneOffset.UTC));</span>
+<span class="fc" id="L81">        politica.addEqualsCondition(&quot;key&quot;, claveDeObjeto);</span>
+<span class="fc" id="L82">        politica.addEqualsCondition(&quot;Content-Type&quot;, tipoDeContenido);</span>
+<span class="fc" id="L83">        politica.addContentLengthRangeCondition(1L, tamanoMaximoBytes);</span>
+
+        try {
+<span class="fc" id="L86">            Map&lt;String, String&gt; campos = new LinkedHashMap&lt;&gt;();</span>
+            // key y Content-Type van en el formulario ademas de en la politica: la politica
+            // dice que valores se admiten, el formulario los envia.
+<span class="fc" id="L89">            campos.put(&quot;key&quot;, claveDeObjeto);</span>
+<span class="fc" id="L90">            campos.put(&quot;Content-Type&quot;, tipoDeContenido);</span>
+<span class="fc" id="L91">            campos.putAll(minioClientPublico.getPresignedPostFormData(politica));</span>
+<span class="fc" id="L92">            return new UrlDeSubida(endpointPublico + &quot;/&quot; + bucket, campos, claveDeObjeto, expiraEn);</span>
+<span class="fc" id="L93">        } catch (MinioException e) {</span>
+<span class="fc" id="L94">            throw new IllegalStateException(&quot;No se pudo generar la URL de subida.&quot;, e);</span>
+        }
+    }
+
+    @Override
+    public Optional&lt;ObjetoAlmacenado&gt; describir(String claveDeObjeto) {
+        try {
+<span class="fc" id="L101">            StatObjectResponse estado = minioClient.statObject(</span>
+<span class="fc" id="L102">                    StatObjectArgs.builder().bucket(bucket).object(claveDeObjeto).build());</span>
+<span class="fc" id="L103">            return Optional.of(new ObjetoAlmacenado(estado.size(), estado.contentType()));</span>
+<span class="fc" id="L104">        } catch (ErrorResponseException e) {</span>
+<span class="pc bpc" id="L105" title="1 of 2 branches missed.">            if (esObjetoInexistente(e)) {</span>
+<span class="fc" id="L106">                return Optional.empty();</span>
+            }
+<span class="nc" id="L108">            throw new IllegalStateException(&quot;No se pudo consultar el documento.&quot;, e);</span>
+<span class="fc" id="L109">        } catch (MinioException e) {</span>
+<span class="fc" id="L110">            throw new IllegalStateException(&quot;No se pudo consultar el documento.&quot;, e);</span>
+        }
+    }
+
+    @Override
+    public void eliminar(String claveDeObjeto) {
+        try {
+<span class="fc" id="L117">            minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(claveDeObjeto).build());</span>
+<span class="nc" id="L118">        } catch (MinioException e) {</span>
+<span class="nc" id="L119">            throw new IllegalStateException(&quot;No se pudo eliminar el documento.&quot;, e);</span>
+<span class="fc" id="L120">        }</span>
+<span class="fc" id="L121">    }</span>
+
+    private static boolean esObjetoInexistente(ErrorResponseException e) {
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">        String codigo = e.errorResponse() == null ? null : e.errorResponse().code();</span>
+<span class="pc bpc" id="L125" title="3 of 4 branches missed.">        return &quot;NoSuchKey&quot;.equals(codigo) || &quot;NoSuchObject&quot;.equals(codigo);</span>
+    }
+
+    @Override
+    public String calcularHash(String claveDeObjeto) {
+<span class="fc" id="L130">        try (InputStream flujo = minioClient.getObject(</span>
+<span class="fc" id="L131">                GetObjectArgs.builder().bucket(bucket).object(claveDeObjeto).build())) {</span>
+<span class="fc" id="L132">            byte[] contenido = flujo.readAllBytes();</span>
+<span class="fc" id="L133">            byte[] resumen = MessageDigest.getInstance(&quot;SHA-256&quot;).digest(contenido);</span>
+<span class="fc" id="L134">            return HexFormat.of().formatHex(resumen);</span>
+<span class="fc" id="L135">        } catch (MinioException | IOException | NoSuchAlgorithmException e) {</span>
+<span class="fc" id="L136">            throw new IllegalStateException(&quot;No se pudo calcular el hash del documento.&quot;, e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

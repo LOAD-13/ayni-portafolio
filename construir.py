@@ -95,7 +95,10 @@ CATALOGO = [
         ("Entregable", "Mantenibilidad", "Semana 15/entregables/mantenibilidad.html", "semana-15/mantenibilidad.html",
          "SonarQube local sobre los cinco servicios, Extract Method (complejidad cognitiva de 14 a 7), una utilidad común "
          "con sus pruebas, inyección del reloj y del azar, tres pruebas con Mockito sin base de datos y JaCoCo.",
-         "Ver el método antes y después y recorrer los dobles de prueba."),
+         "Mover la meta de complejidad sobre las 398 clases, generar códigos con y sin semilla y explorar la cobertura."),
+        ("Informe", "JaCoCo de identity", "Semana 15/entregables/jacoco-identity", "semana-15/jacoco-identity",
+         "El informe HTML original de JaCoCo: 604 pruebas, 94.5 % de líneas, cada clase con sus líneas coloreadas.",
+         "Abrir un paquete y ver qué líneas quedan sin cubrir."),
     ]),
 ]
 

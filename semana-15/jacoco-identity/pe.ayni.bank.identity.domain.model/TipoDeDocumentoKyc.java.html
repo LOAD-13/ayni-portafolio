@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TipoDeDocumentoKyc.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">TipoDeDocumentoKyc.java</span></div><h1>TipoDeDocumentoKyc.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.util.Locale;
+
+/**
+ * Que cara/imagen del proceso de verificacion se esta subiendo.
+ *
+ * &lt;p&gt;No confundir con {@link TipoDocumento} (DNI/CE/Pasaporte, el documento de
+ * identidad &lt;em&gt;declarado&lt;/em&gt; en HU-01). Este enum es distinto: representa el
+ * archivo concreto que sube el navegador durante HU-02.
+ */
+<span class="fc" id="L12">public enum TipoDeDocumentoKyc {</span>
+
+<span class="fc" id="L14">    ANVERSO,</span>
+<span class="fc" id="L15">    REVERSO,</span>
+<span class="fc" id="L16">    SELFIE;</span>
+
+    /**
+     * Tamano maximo de cada foto. Lo impone la politica de subida del almacen, no solo el
+     * navegador (ver {@link UrlDeSubida}).
+     */
+    public static final long TAMANO_MAXIMO_BYTES = 5L * 1024 * 1024;
+
+    private static final String IMAGEN_JPEG = &quot;image/jpeg&quot;;
+
+    /**
+     * Sin PDF: kyc-service analiza la imagen con OpenCV, que no lee PDF, y un PDF subido
+     * se rechazaria siempre como &quot;no es un DNI&quot; sin que el solicitante supiera por que.
+     */
+    public String tipoDeContenidoEsperado(String extension) {
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (&quot;png&quot;.equalsIgnoreCase(extension)) {</span>
+<span class="fc" id="L32">            return &quot;image/png&quot;;</span>
+        }
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (&quot;webp&quot;.equalsIgnoreCase(extension)) {</span>
+<span class="fc" id="L35">            return &quot;image/webp&quot;;</span>
+        }
+<span class="fc" id="L37">        return IMAGEN_JPEG;</span>
+    }
+
+    /** Prefijo del nombre del objeto en el almacen: {@code anverso-}, {@code reverso-}... */
+    public String prefijoDeObjeto() {
+<span class="fc" id="L42">        return name().toLowerCase(Locale.ROOT) + &quot;-&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

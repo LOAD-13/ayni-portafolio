@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CifradorArgon2id.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.crypto</a> &gt; <span class="el_source">CifradorArgon2id.java</span></div><h1>CifradorArgon2id.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.crypto;
+
+import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.model.ContrasenaCifrada;
+import pe.ayni.bank.identity.domain.port.out.CifradorDeContrasenasPort;
+
+/**
+ * Adaptador de {@link CifradorDeContrasenasPort} sobre Argon2id.
+ *
+ * &lt;p&gt;&lt;strong&gt;Por que Argon2id y no bcrypt.&lt;/strong&gt; bcrypt solo cuesta CPU, y una GPU
+ * moderna prueba miles de millones de contrasenas por segundo. Argon2id ademas exige
+ * memoria por intento, que es precisamente lo que una GPU no puede paralelizar barato.
+ * Es la primera recomendacion de OWASP y de la propia RFC 9106.
+ *
+ * &lt;p&gt;&lt;strong&gt;Los parametros.&lt;/strong&gt; Son los que OWASP fija para Argon2id: 19 MiB de
+ * memoria, dos iteraciones y un grado de paralelismo. Se escriben explicitos y no se
+ * delega en los valores por defecto de Spring, que son mas bajos y cambian entre
+ * versiones sin que el cambio se note en ninguna parte.
+ *
+ * &lt;p&gt;Subirlos mas tarde no rompe nada: la derivacion guarda sus propios parametros en la
+ * cadena resultante, de modo que las contrasenas antiguas se siguen verificando con los
+ * suyos. Lo que no se puede es bajarlos y dar por buena la seguridad anterior.
+ */
+@Component
+public class CifradorArgon2id implements CifradorDeContrasenasPort {
+
+    /** Longitud de la sal, en bytes. */
+    private static final int LONGITUD_SAL = 16;
+
+    /** Longitud de la derivacion, en bytes. */
+    private static final int LONGITUD_HASH = 32;
+
+    /** Hilos en paralelo. */
+    private static final int PARALELISMO = 1;
+
+    /** Memoria por intento, en KiB. 19456 KiB son los 19 MiB que recomienda OWASP. */
+    private static final int MEMORIA_KIB = 19456;
+
+    /** Pasadas sobre la memoria. */
+    private static final int ITERACIONES = 2;
+
+    private final Argon2PasswordEncoder codificador;
+
+<span class="fc" id="L46">    public CifradorArgon2id() {</span>
+<span class="fc" id="L47">        this.codificador = new Argon2PasswordEncoder(</span>
+                LONGITUD_SAL, LONGITUD_HASH, PARALELISMO, MEMORIA_KIB, ITERACIONES);
+<span class="fc" id="L49">    }</span>
+
+    @Override
+    public ContrasenaCifrada cifrar(String contrasenaEnClaro) {
+<span class="fc" id="L53">        return new ContrasenaCifrada(codificador.encode(contrasenaEnClaro));</span>
+    }
+
+    @Override
+    public boolean coincide(String contrasenaEnClaro, ContrasenaCifrada cifrada) {
+        // matches() de Spring compara en tiempo constante: no revela por cuanto se
+        // parecia la contrasena probada midiendo lo que tardo en fallar.
+<span class="fc" id="L60">        return codificador.matches(contrasenaEnClaro, cifrada.valor());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ControlDeAcceso.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">ControlDeAcceso.java</span></div><h1>ControlDeAcceso.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Cuenta los intentos fallidos de un usuario y decide cuándo se le pausa el ingreso.
+ *
+ * &lt;p&gt;Vive aparte de {@link Usuario} por dos razones. La primera es de diseño: el usuario es
+ * quién eres, esto es cómo va tu sesión; mezclarlos convierte el agregado de identidad en un
+ * cajón. La segunda es práctica: este contador cambia en cada intento fallido, y tenerlo en
+ * la fila del usuario significaría escribir sobre el registro de identidad de alguien cada
+ * vez que un atacante prueba una contraseña.
+ *
+ * &lt;p&gt;&lt;strong&gt;El retardo es progresivo y no fijo.&lt;/strong&gt; Un bloqueo de duración constante
+ * se sortea esperando; uno que se duplica convierte un ataque por fuerza bruta en algo que
+ * tarda días, sin dejar fuera para siempre a quien simplemente se equivocó de contraseña.
+ * HU-04 exige cinco intentos antes del primer bloqueo.
+ */
+public final class ControlDeAcceso {
+
+    /** Intentos consecutivos que se toleran antes de pausar el ingreso. Criterio de HU-04. */
+    public static final int INTENTOS_TOLERADOS = 5;
+
+    /** Primer bloqueo. Del sexto intento en adelante se duplica con cada fallo. */
+<span class="fc" id="L28">    private static final Duration BLOQUEO_INICIAL = Duration.ofMinutes(5);</span>
+
+    /**
+     * Techo del retardo progresivo. Sin él, unos cuantos fallos más dejan la cuenta
+     * inaccesible durante semanas, y eso deja de ser una protección para convertirse en
+     * una denegación de servicio contra el titular: basta que alguien falle a propósito.
+     */
+<span class="fc" id="L35">    private static final Duration BLOQUEO_MAXIMO = Duration.ofHours(1);</span>
+
+    private final UUID usuarioId;
+    private final int fallosConsecutivos;
+    private final Instant bloqueadoHasta;
+
+<span class="fc" id="L41">    private ControlDeAcceso(UUID usuarioId, int fallosConsecutivos, Instant bloqueadoHasta) {</span>
+<span class="fc" id="L42">        this.usuarioId = Objects.requireNonNull(usuarioId);</span>
+<span class="fc" id="L43">        this.fallosConsecutivos = fallosConsecutivos;</span>
+<span class="fc" id="L44">        this.bloqueadoHasta = bloqueadoHasta;</span>
+<span class="fc" id="L45">    }</span>
+
+    /** Estado de quien nunca ha fallado. */
+    public static ControlDeAcceso limpio(UUID usuarioId) {
+<span class="fc" id="L49">        return new ControlDeAcceso(usuarioId, 0, null);</span>
+    }
+
+    /** Reconstruye el estado leído de la base de datos. */
+    public static ControlDeAcceso reconstituir(UUID usuarioId, int fallosConsecutivos,
+                                               Instant bloqueadoHasta) {
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (fallosConsecutivos &lt; 0) {</span>
+<span class="fc" id="L56">            throw new IllegalArgumentException(&quot;Los fallos consecutivos no pueden ser negativos.&quot;);</span>
+        }
+<span class="fc" id="L58">        return new ControlDeAcceso(usuarioId, fallosConsecutivos, bloqueadoHasta);</span>
+    }
+
+    /**
+     * Registra un fallo y devuelve el estado resultante.
+     *
+     * &lt;p&gt;Hasta el quinto fallo no hay bloqueo: solo se cuenta. A partir de ahí, cada fallo
+     * duplica la espera hasta el techo.
+     */
+    public ControlDeAcceso registrarFallo(Instant momento) {
+<span class="fc" id="L68">        int fallos = fallosConsecutivos + 1;</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (fallos &lt;= INTENTOS_TOLERADOS) {</span>
+<span class="fc" id="L70">            return new ControlDeAcceso(usuarioId, fallos, bloqueadoHasta);</span>
+        }
+<span class="fc" id="L72">        return new ControlDeAcceso(usuarioId, fallos, momento.plus(esperaTras(fallos)));</span>
+    }
+
+    /** Un acierto borra el historial: los fallos que cuentan son los consecutivos. */
+    public ControlDeAcceso registrarAcierto() {
+<span class="fc" id="L77">        return limpio(usuarioId);</span>
+    }
+
+    public boolean estaBloqueado(Instant momento) {
+<span class="fc bfc" id="L81" title="All 4 branches covered.">        return bloqueadoHasta != null &amp;&amp; momento.isBefore(bloqueadoHasta);</span>
+    }
+
+    /** Lo que le queda de espera a quien está bloqueado. {@code ZERO} si no lo está. */
+    public Duration esperaRestante(Instant momento) {
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        return estaBloqueado(momento) ? Duration.between(momento, bloqueadoHasta) : Duration.ZERO;</span>
+    }
+
+    /**
+     * @return si este fallo es el que acaba de pausar el ingreso, y por tanto el momento de
+     *         avisar al titular. Sin esta distinción, cada intento posterior le mandaría
+     *         otro correo y el aviso se convertiría en el propio ataque.
+     */
+    public boolean acabaDeBloquearse() {
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        return fallosConsecutivos == INTENTOS_TOLERADOS + 1;</span>
+    }
+
+    private static Duration esperaTras(int fallos) {
+<span class="fc" id="L99">        int duplicaciones = Math.min(fallos - INTENTOS_TOLERADOS - 1, 8);</span>
+<span class="fc" id="L100">        Duration espera = BLOQUEO_INICIAL.multipliedBy(1L &lt;&lt; duplicaciones);</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        return espera.compareTo(BLOQUEO_MAXIMO) &gt; 0 ? BLOQUEO_MAXIMO : espera;</span>
+    }
+
+    public UUID usuarioId() {
+<span class="fc" id="L105">        return usuarioId;</span>
+    }
+
+    public int fallosConsecutivos() {
+<span class="fc" id="L109">        return fallosConsecutivos;</span>
+    }
+
+    public Instant bloqueadoHasta() {
+<span class="fc" id="L113">        return bloqueadoHasta;</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="fc" id="L118">        return &quot;ControlDeAcceso[usuarioId=&quot; + usuarioId</span>
+                + &quot;, fallos=&quot; + fallosConsecutivos + &quot;]&quot;;
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

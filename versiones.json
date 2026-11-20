@@ -311,7 +311,31 @@
    "nota": "Primera versión publicada.",
    "huella": "29890074b18ee42a",
    "archivos": {
+    "HTML": "versiones/mantenibilidad/v1/mantenibilidad.html"
+   }
+  },
+  {
+   "v": 2,
+   "clave": "semana-15/mantenibilidad.html",
+   "semana": "15",
+   "fecha": "2026-11-19",
+   "nota": "Actualización",
+   "huella": "781eb7646ef3a70a",
+   "archivos": {
     "HTML": "semana-15/mantenibilidad.html"
+   }
+  }
+ ],
+ "jacoco-identity": [
+  {
+   "v": 1,
+   "clave": "semana-15/jacoco-identity",
+   "semana": "15",
+   "fecha": "2026-11-19",
+   "nota": "Primera versión publicada.",
+   "huella": "13e24696bca2025e",
+   "archivos": {
+    "HTML": "semana-15/jacoco-identity/index.html"
    }
   }
  ]

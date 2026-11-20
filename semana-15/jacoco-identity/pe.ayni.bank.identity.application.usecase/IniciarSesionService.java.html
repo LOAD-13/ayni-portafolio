@@ -1,0 +1,457 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>IniciarSesionService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">IniciarSesionService.java</span></div><h1>IniciarSesionService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.ComandoDeIngreso;
+import pe.ayni.bank.identity.domain.model.ComandoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.model.ControlDeAcceso;
+import pe.ayni.bank.identity.domain.model.CorreoElectronico;
+import pe.ayni.bank.identity.domain.model.CredencialesInvalidasException;
+import pe.ayni.bank.identity.domain.model.CuentaBloqueadaException;
+import pe.ayni.bank.identity.domain.model.CuentaInhabilitadaException;
+import pe.ayni.bank.identity.domain.model.DesafioAbierto;
+import pe.ayni.bank.identity.domain.model.DesafioDeSegundoFactor;
+import pe.ayni.bank.identity.domain.model.DesafioPorCodigo;
+import pe.ayni.bank.identity.domain.model.EstadoUsuario;
+import pe.ayni.bank.identity.domain.model.HuellaDeCliente;
+import pe.ayni.bank.identity.domain.model.MetodoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.model.RefreshToken;
+import pe.ayni.bank.identity.domain.model.ResultadoGeneracionDesafio;
+import pe.ayni.bank.identity.domain.model.ReutilizacionDeRefreshTokenException;
+import pe.ayni.bank.identity.domain.model.SecretoTotp;
+import pe.ayni.bank.identity.domain.model.SegundoFactor;
+import pe.ayni.bank.identity.domain.model.SegundoFactorInvalidoException;
+import pe.ayni.bank.identity.domain.model.SesionExpiradaException;
+import pe.ayni.bank.identity.domain.model.SesionIniciada;
+import pe.ayni.bank.identity.domain.model.TipoDeEventoDeAcceso;
+import pe.ayni.bank.identity.domain.model.TipoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.model.Usuario;
+import pe.ayni.bank.identity.domain.port.in.GenerarDesafioCodigoUseCase;
+import pe.ayni.bank.identity.domain.port.in.IniciarSesionUseCase;
+import pe.ayni.bank.identity.domain.port.out.CifradorDeContrasenasPort;
+import pe.ayni.bank.identity.domain.port.out.EmisorDeTokensDeAccesoPort;
+import pe.ayni.bank.identity.domain.port.out.GeneradorDeTotpPort;
+import pe.ayni.bank.identity.domain.port.out.NotificadorDeSeguridadPort;
+import pe.ayni.bank.identity.domain.port.out.PistaDeAuditoriaPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeControlDeAccesoPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeDesafioPorCodigoPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeMetodoSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSesionesPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeUsuariosPort;
+
+/**
+ * Orquesta HU-04. Las reglas viven en el dominio; aqui se decide el orden, la frontera
+ * transaccional y que se escribe en la pista de auditoria.
+ *
+ * &lt;p&gt;&lt;strong&gt;Un criterio recorre todo el fichero: nada de lo que se responde permite
+ * averiguar si un correo pertenece a un cliente de Ayni.&lt;/strong&gt; Es la misma regla que
+ * sostiene ADR-0008 en el registro, aplicada al ingreso, y explica varias decisiones que de
+ * otro modo pareceria trabajo de mas —derivar una contrasena que no se va a comparar con
+ * nada, por ejemplo.
+ */
+@Service
+public class IniciarSesionService implements IniciarSesionUseCase {
+
+<span class="fc" id="L67">    private static final Logger log = LoggerFactory.getLogger(IniciarSesionService.class);</span>
+
+    private final RepositorioDeUsuariosPort usuarios;
+    private final RepositorioDeSegundoFactorPort segundosFactores;
+    private final RepositorioDeControlDeAccesoPort controles;
+    private final RepositorioDeSesionesPort sesiones;
+    private final CifradorDeContrasenasPort cifrador;
+    private final GeneradorDeTotpPort totp;
+    private final EmisorDeTokensDeAccesoPort emisor;
+    private final PistaDeAuditoriaPort auditoria;
+    private final NotificadorDeSeguridadPort notificador;
+    private final Clock reloj;
+    private final RepositorioDeDesafioPorCodigoPort repositorioDesafioPorCodigo;
+    private final RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor;
+    private final GenerarDesafioCodigoUseCase generarDesafioCodigo;
+
+    public IniciarSesionService(RepositorioDeUsuariosPort usuarios,
+                                RepositorioDeSegundoFactorPort segundosFactores,
+                                RepositorioDeControlDeAccesoPort controles,
+                                RepositorioDeSesionesPort sesiones,
+                                CifradorDeContrasenasPort cifrador,
+                                GeneradorDeTotpPort totp,
+                                EmisorDeTokensDeAccesoPort emisor,
+                                PistaDeAuditoriaPort auditoria,
+                                NotificadorDeSeguridadPort notificador,
+                                Clock reloj,
+                                RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor,
+                                GenerarDesafioCodigoUseCase generarDesafioCodigo) {
+<span class="fc" id="L95">        this(usuarios, segundosFactores, controles, sesiones, cifrador, totp, emisor, auditoria, notificador, reloj,</span>
+                null, metodosSegundoFactor, generarDesafioCodigo);
+<span class="fc" id="L97">    }</span>
+
+    @Autowired
+    @SuppressWarnings(&quot;java:S107&quot;)
+    public IniciarSesionService(RepositorioDeUsuariosPort usuarios,
+                                RepositorioDeSegundoFactorPort segundosFactores,
+                                RepositorioDeControlDeAccesoPort controles,
+                                RepositorioDeSesionesPort sesiones,
+                                CifradorDeContrasenasPort cifrador,
+                                GeneradorDeTotpPort totp,
+                                EmisorDeTokensDeAccesoPort emisor,
+                                PistaDeAuditoriaPort auditoria,
+                                NotificadorDeSeguridadPort notificador,
+                                Clock reloj,
+                                @Autowired(required = false) RepositorioDeDesafioPorCodigoPort repositorioDesafioPorCodigo,
+                                RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor,
+<span class="fc" id="L113">                                GenerarDesafioCodigoUseCase generarDesafioCodigo) {</span>
+<span class="fc" id="L114">        this.usuarios = usuarios;</span>
+<span class="fc" id="L115">        this.segundosFactores = segundosFactores;</span>
+<span class="fc" id="L116">        this.controles = controles;</span>
+<span class="fc" id="L117">        this.sesiones = sesiones;</span>
+<span class="fc" id="L118">        this.cifrador = cifrador;</span>
+<span class="fc" id="L119">        this.totp = totp;</span>
+<span class="fc" id="L120">        this.emisor = emisor;</span>
+<span class="fc" id="L121">        this.auditoria = auditoria;</span>
+<span class="fc" id="L122">        this.notificador = notificador;</span>
+<span class="fc" id="L123">        this.reloj = reloj;</span>
+<span class="fc" id="L124">        this.repositorioDesafioPorCodigo = repositorioDesafioPorCodigo;</span>
+<span class="fc" id="L125">        this.metodosSegundoFactor = metodosSegundoFactor;</span>
+<span class="fc" id="L126">        this.generarDesafioCodigo = generarDesafioCodigo;</span>
+<span class="fc" id="L127">    }</span>
+
+    // ─── Paso 1 · credenciales ─────────────────────────────────────────────
+
+    // noRollbackFor: el contador de fallos y la auditoria se escriben ANTES de lanzar la
+    // excepcion, y tienen que sobrevivirla. Con el rollback por defecto el ingreso nunca se
+    // pausaba. Lo mismo en el segundo factor y en la renovacion. Ver RollbackDeLasDefensasTest.
+    @Override
+    @Transactional(noRollbackFor = {CredencialesInvalidasException.class,
+            CuentaBloqueadaException.class, CuentaInhabilitadaException.class})
+    public DesafioAbierto presentarCredenciales(ComandoDeIngreso comando) {
+<span class="fc" id="L138">        Instant momento = reloj.instant();</span>
+<span class="fc" id="L139">        CorreoElectronico correo = new CorreoElectronico(comando.correo());</span>
+
+<span class="fc" id="L141">        Optional&lt;Usuario&gt; encontrado = usuarios.buscarPorCorreo(correo);</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        if (encontrado.isEmpty()) {</span>
+<span class="nc" id="L143">            return rechazarSinDelatarQueLaCuentaNoExiste(comando);</span>
+        }
+
+<span class="fc" id="L146">        Usuario usuario = encontrado.get();</span>
+<span class="fc" id="L147">        ControlDeAcceso control = controles.cargar(usuario.id());</span>
+
+<span class="fc bfc" id="L149" title="All 2 branches covered.">        if (control.estaBloqueado(momento)) {</span>
+<span class="fc" id="L150">            auditoria.registrar(TipoDeEventoDeAcceso.INGRESO_BLOQUEADO,</span>
+<span class="fc" id="L151">                    usuario.id(), comando.cliente());</span>
+<span class="fc" id="L152">            throw new CuentaBloqueadaException(control.esperaRestante(momento));</span>
+        }
+
+<span class="fc bfc" id="L155" title="All 2 branches covered.">        if (!cifrador.coincide(comando.contrasena(), usuario.contrasena())) {</span>
+<span class="fc" id="L156">            anotarFallo(usuario, control, correo, comando.cliente(), momento,</span>
+                    TipoDeEventoDeAcceso.CREDENCIALES_INVALIDAS);
+<span class="fc" id="L158">            throw new CredencialesInvalidasException();</span>
+        }
+
+        // Una cuenta inhabilitada no entra, y se comprueba aqui y no antes: hacerlo antes
+        // de la contrasena diria que correos corresponden a cuentas bloqueadas sin
+        // necesidad de acertar ninguna, que es otra vez un oraculo de enumeracion.
+        //
+        // PENDIENTE_VERIFICACION y EN_REVISION si entran, y es deliberado: quien se
+        // registro y cerro el navegador tiene que poder volver para terminar su alta, y
+        // quien esta en revision manual necesita ver en que quedo su solicitud. Lo que no
+        // pueden es operar, y de eso se encarga `puedeOperar()`, no el ingreso.
+<span class="fc bfc" id="L169" title="All 2 branches covered.">        if (usuario.estado() == EstadoUsuario.BLOQUEADO) {</span>
+<span class="fc" id="L170">            auditoria.registrar(TipoDeEventoDeAcceso.INGRESO_BLOQUEADO,</span>
+<span class="fc" id="L171">                    usuario.id(), comando.cliente());</span>
+<span class="fc" id="L172">            throw new CuentaInhabilitadaException();</span>
+        }
+
+        // La contrasena es correcta, pero el contador NO se limpia todavia. Si se limpiara
+        // aqui, quien conoce la contrasena y no el segundo factor podria probar codigos
+        // indefinidamente sin llegar a bloquearse nunca. Se limpia al completar el ingreso.
+<span class="fc" id="L178">        return abrirDesafio(usuario, correo, momento);</span>
+    }
+
+    /**
+     * El correo no corresponde a ninguna cuenta.
+     *
+     * &lt;p&gt;Se deriva la contrasena igualmente. Sin esa derivacion la respuesta llegaria en
+     * milisegundos, frente a las decenas que cuesta Argon2id cuando el usuario si existe, y
+     * quien cronometre distingue las dos situaciones sin necesidad de leer el mensaje. Es
+     * el mismo razonamiento del registro, y el motivo de que ambos endpoints tarden lo
+     * mismo respondan lo que respondan.
+     */
+    private DesafioAbierto rechazarSinDelatarQueLaCuentaNoExiste(ComandoDeIngreso comando) {
+<span class="fc" id="L191">        cifrador.cifrar(comando.contrasena());</span>
+<span class="fc" id="L192">        auditoria.registrar(TipoDeEventoDeAcceso.CREDENCIALES_INVALIDAS, null,</span>
+<span class="fc" id="L193">                comando.cliente());</span>
+<span class="fc" id="L194">        log.info(&quot;Intento de ingreso sobre un correo no registrado. ip={}&quot;,</span>
+<span class="fc" id="L195">                comando.cliente().ip());</span>
+<span class="fc" id="L196">        throw new CredencialesInvalidasException();</span>
+    }
+
+    /**
+     * Abre el desafio del segundo factor, inscribiendolo si el usuario aun no lo tiene.
+     *
+     * &lt;p&gt;La inscripcion ocurre aqui y no en el registro porque el secreto solo tiene sentido
+     * cuando alguien va a usarlo: generarlo en HU-01 dejaria un secreto activo en la cuenta
+     * de todo el que se registro y nunca volvio.
+     *
+     * &lt;p&gt;HU-22 (AYNI-124): si el usuario eligio Correo Electronico o SMS como segundo factor
+     * (tabla {@code metodo_segundo_factor}), el desafio es un OTP de 6 digitos —se genera y
+     * se despacha aqui mismo— y no el vale de dos minutos de la App Autenticadora. Cuando
+     * eligio ambos en algun momento, gana el mas reciente: no hay un campo &quot;activo&quot; en el
+     * modelo, y sin el, el ultimo elegido es la mejor aproximacion a la intencion actual.
+     * App Autenticadora sigue el camino de siempre, sin tocar {@link SegundoFactor}.
+     */
+    private DesafioAbierto abrirDesafio(Usuario usuario, CorreoElectronico correo,
+                                        Instant momento) {
+<span class="fc" id="L215">        Optional&lt;MetodoDeSegundoFactor&gt; metodoPorCodigo = metodosSegundoFactor</span>
+<span class="fc" id="L216">                .listarPorUsuario(usuario.id()).stream()</span>
+<span class="fc" id="L217">                .filter(MetodoDeSegundoFactor::estaConfirmado)</span>
+<span class="pc bpc" id="L218" title="1 of 2 branches missed.">                .filter(m -&gt; m.tipo() == TipoDeSegundoFactor.CORREO_ELECTRONICO</span>
+<span class="pc bnc" id="L219" title="All 2 branches missed.">                        || m.tipo() == TipoDeSegundoFactor.SMS)</span>
+<span class="fc" id="L220">                .max(java.util.Comparator.comparing(MetodoDeSegundoFactor::creadoEn));</span>
+
+<span class="fc bfc" id="L222" title="All 2 branches covered.">        if (metodoPorCodigo.isPresent()) {</span>
+<span class="fc" id="L223">            TipoDeSegundoFactor tipo = metodoPorCodigo.get().tipo();</span>
+<span class="fc" id="L224">            ResultadoGeneracionDesafio resultado =</span>
+<span class="fc" id="L225">                    generarDesafioCodigo.generar(usuario.id(), tipo);</span>
+<span class="fc" id="L226">            return DesafioAbierto.paraQuienYaTieneSegundoFactor(resultado.desafio().id(), tipo);</span>
+        }
+
+<span class="fc" id="L229">        DesafioDeSegundoFactor desafio = DesafioDeSegundoFactor.abrir(usuario.id(), momento);</span>
+<span class="fc" id="L230">        sesiones.guardarDesafio(desafio);</span>
+
+<span class="fc" id="L232">        Optional&lt;SegundoFactor&gt; existente = segundosFactores.buscarPorUsuario(usuario.id());</span>
+
+<span class="fc bfc" id="L234" title="All 4 branches covered.">        if (existente.isPresent() &amp;&amp; existente.get().estaConfirmado()) {</span>
+<span class="fc" id="L235">            return DesafioAbierto.paraQuienYaTieneSegundoFactor(desafio.id());</span>
+        }
+
+        // Sin confirmar se reutiliza el secreto ya generado en lugar de crear otro: si se
+        // regenerara en cada intento, quien escaneo el QR y cerro la pantalla antes de
+        // teclear el codigo se encontraria con que su aplicacion guarda un secreto que ya
+        // no vale.
+<span class="fc" id="L242">        SegundoFactor segundoFactor = existente.orElseGet(() -&gt; {</span>
+<span class="fc" id="L243">            SecretoTotp secreto = totp.generarSecreto();</span>
+<span class="fc" id="L244">            return segundosFactores.guardar(</span>
+<span class="fc" id="L245">                    SegundoFactor.inscribir(usuario.id(), secreto, momento));</span>
+        });
+
+<span class="fc" id="L248">        return DesafioAbierto.conInscripcion(desafio.id(),</span>
+<span class="fc" id="L249">                totp.uriDeAprovisionamiento(segundoFactor.secreto(), correo));</span>
+    }
+
+    // ─── Paso 2 · segundo factor ───────────────────────────────────────────
+
+    @Override
+    @Transactional(noRollbackFor = {SegundoFactorInvalidoException.class,
+            CuentaBloqueadaException.class})
+    public SesionIniciada verificarSegundoFactor(ComandoDeSegundoFactor comando) {
+<span class="fc" id="L258">        Instant momento = reloj.instant();</span>
+
+<span class="fc" id="L260">        Optional&lt;SesionIniciada&gt; sesionOtp = verificarDesafioOtp(comando, momento);</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        if (sesionOtp.isPresent()) {</span>
+<span class="fc" id="L262">            return sesionOtp.get();</span>
+        }
+
+<span class="fc" id="L265">        DesafioDeSegundoFactor desafio = sesiones.buscarDesafio(comando.desafioId())</span>
+<span class="fc bfc" id="L266" title="All 2 branches covered.">                .filter(d -&gt; !d.haCaducado(momento))</span>
+<span class="fc" id="L267">                .orElseThrow(SegundoFactorInvalidoException::new);</span>
+
+<span class="fc" id="L269">        Usuario usuario = usuarios.buscarPorId(desafio.usuarioId())</span>
+<span class="fc" id="L270">                .orElseThrow(SegundoFactorInvalidoException::new);</span>
+<span class="fc" id="L271">        ControlDeAcceso control = controles.cargar(usuario.id());</span>
+
+<span class="pc bpc" id="L273" title="1 of 2 branches missed.">        if (control.estaBloqueado(momento)) {</span>
+<span class="nc" id="L274">            auditoria.registrar(TipoDeEventoDeAcceso.INGRESO_BLOQUEADO,</span>
+<span class="nc" id="L275">                    usuario.id(), comando.cliente());</span>
+<span class="nc" id="L276">            throw new CuentaBloqueadaException(control.esperaRestante(momento));</span>
+        }
+
+<span class="fc" id="L279">        SegundoFactor segundoFactor = segundosFactores.buscarPorUsuario(usuario.id())</span>
+<span class="fc" id="L280">                .orElseThrow(SegundoFactorInvalidoException::new);</span>
+
+<span class="fc bfc" id="L282" title="All 2 branches covered.">        if (!totp.verificar(segundoFactor.secreto(), comando.codigo(), momento)) {</span>
+<span class="fc" id="L283">            anotarFallo(usuario, control, usuario.correo(), comando.cliente(), momento,</span>
+                    TipoDeEventoDeAcceso.SEGUNDO_FACTOR_INVALIDO);
+<span class="fc" id="L285">            throw new SegundoFactorInvalidoException();</span>
+        }
+
+        // Un codigo valido demuestra que la aplicacion guardo bien el secreto. Es lo que
+        // convierte la inscripcion en definitiva.
+<span class="fc bfc" id="L290" title="All 2 branches covered.">        if (!segundoFactor.estaConfirmado()) {</span>
+<span class="fc" id="L291">            segundosFactores.guardar(segundoFactor.confirmar(momento));</span>
+<span class="fc" id="L292">            auditoria.registrar(TipoDeEventoDeAcceso.SEGUNDO_FACTOR_INSCRITO,</span>
+<span class="fc" id="L293">                    usuario.id(), comando.cliente());</span>
+        }
+
+<span class="fc" id="L296">        sesiones.consumirDesafio(desafio.id());</span>
+<span class="fc" id="L297">        controles.guardar(control.registrarAcierto());</span>
+
+<span class="fc" id="L299">        SesionIniciada sesion = abrirSesion(usuario, momento);</span>
+<span class="fc" id="L300">        auditoria.registrar(TipoDeEventoDeAcceso.INGRESO_EXITOSO, usuario.id(),</span>
+<span class="fc" id="L301">                comando.cliente());</span>
+<span class="fc" id="L302">        log.info(&quot;Ingreso completado. usuarioId={} ip={}&quot;,</span>
+<span class="fc" id="L303">                usuario.id(), comando.cliente().ip());</span>
+
+<span class="fc" id="L305">        return sesion;</span>
+    }
+
+    // ─── Renovacion ────────────────────────────────────────────────────────
+
+    @Override
+    @Transactional(noRollbackFor = ReutilizacionDeRefreshTokenException.class)
+    public SesionIniciada renovar(String tokenDeRenovacion, HuellaDeCliente cliente) {
+<span class="fc" id="L313">        Instant momento = reloj.instant();</span>
+
+<span class="fc" id="L315">        RefreshToken token = sesiones.buscarTokenPorHuella(emisor.huellaDe(tokenDeRenovacion))</span>
+<span class="fc" id="L316">                .orElseThrow(SesionExpiradaException::new);</span>
+
+<span class="fc" id="L318">        var nuevo = emisor.generarTokenDeRenovacion();</span>
+        RefreshToken.Rotacion rotacion;
+        try {
+<span class="fc" id="L321">            rotacion = token.rotar(UUID.randomUUID(), nuevo.huella(), momento);</span>
+<span class="fc" id="L322">        } catch (ReutilizacionDeRefreshTokenException reutilizacion) {</span>
+<span class="fc" id="L323">            responderALaReutilizacion(token, cliente, reutilizacion);</span>
+<span class="fc" id="L324">            throw reutilizacion;</span>
+<span class="fc" id="L325">        }</span>
+
+<span class="fc" id="L327">        sesiones.guardarToken(rotacion.consumido());</span>
+<span class="fc" id="L328">        sesiones.guardarToken(rotacion.sucesor());</span>
+
+<span class="fc" id="L330">        Usuario usuario = usuarios.buscarPorId(token.usuarioId())</span>
+<span class="fc" id="L331">                .orElseThrow(SesionExpiradaException::new);</span>
+
+<span class="fc" id="L333">        auditoria.registrar(TipoDeEventoDeAcceso.SESION_RENOVADA, usuario.id(), cliente);</span>
+
+<span class="fc" id="L335">        Instant expiraElAcceso = momento.plus(SesionIniciada.VIGENCIA_DEL_ACCESO);</span>
+<span class="fc" id="L336">        return new SesionIniciada(</span>
+<span class="fc" id="L337">                emisor.emitir(usuario, momento, expiraElAcceso), expiraElAcceso,</span>
+<span class="fc" id="L338">                nuevo.enClaro(), rotacion.sucesor().expiraEn());</span>
+    }
+
+    @Override
+    @Transactional
+    public void cerrar(String tokenDeRenovacion) {
+<span class="fc bfc" id="L344" title="All 4 branches covered.">        if (tokenDeRenovacion == null || tokenDeRenovacion.isBlank()) {</span>
+<span class="fc" id="L345">            return;</span>
+        }
+<span class="fc" id="L347">        sesiones.buscarTokenPorHuella(emisor.huellaDe(tokenDeRenovacion)).ifPresent(token -&gt; {</span>
+<span class="fc" id="L348">            sesiones.invalidarFamilia(token.familiaId());</span>
+<span class="fc" id="L349">            log.info(&quot;Sesion cerrada por el titular. usuarioId={}&quot;, token.usuarioId());</span>
+<span class="fc" id="L350">        });</span>
+<span class="fc" id="L351">    }</span>
+
+    /**
+     * Escenario 4: se presento un token ya consumido.
+     *
+     * &lt;p&gt;En un uso normal esto no puede pasar, porque cada token se usa exactamente una
+     * vez. Que pase significa que hay dos copias en circulacion, y no se puede saber cual
+     * de las dos es la del titular. Por eso no se rechaza solo esta peticion: se invalida
+     * la familia entera y ambas partes tienen que volver a autenticarse. El titular puede;
+     * quien robo la cookie, no, porque le falta el segundo factor.
+     */
+    private void responderALaReutilizacion(RefreshToken token, HuellaDeCliente cliente,
+                                           ReutilizacionDeRefreshTokenException causa) {
+<span class="fc" id="L364">        sesiones.invalidarFamilia(causa.familiaId());</span>
+<span class="fc" id="L365">        auditoria.registrar(TipoDeEventoDeAcceso.REUTILIZACION_DE_TOKEN,</span>
+<span class="fc" id="L366">                token.usuarioId(), cliente);</span>
+
+<span class="fc" id="L368">        usuarios.buscarPorId(token.usuarioId())</span>
+<span class="fc" id="L369">                .ifPresent(u -&gt; notificador.avisarSesionCerradaPorSeguridad(u.correo()));</span>
+
+<span class="fc" id="L371">        log.warn(&quot;Reutilizacion de token de renovacion. usuarioId={} familia={} ip={}&quot;,</span>
+<span class="fc" id="L372">                token.usuarioId(), causa.familiaId(), cliente.ip());</span>
+<span class="fc" id="L373">    }</span>
+
+    // ─── Auxiliares ────────────────────────────────────────────────────────
+
+    private Optional&lt;SesionIniciada&gt; verificarDesafioOtp(ComandoDeSegundoFactor comando, Instant momento) {
+<span class="fc bfc" id="L378" title="All 2 branches covered.">        if (repositorioDesafioPorCodigo == null) {</span>
+<span class="fc" id="L379">            return Optional.empty();</span>
+        }
+<span class="fc" id="L381">        Optional&lt;DesafioPorCodigo&gt; desafioCodigo = repositorioDesafioPorCodigo.buscarPorId(comando.desafioId());</span>
+<span class="fc bfc" id="L382" title="All 2 branches covered.">        if (desafioCodigo.isEmpty()) {</span>
+<span class="fc" id="L383">            return Optional.empty();</span>
+        }
+<span class="fc" id="L385">        DesafioPorCodigo desafio = desafioCodigo.get();</span>
+<span class="fc" id="L386">        Usuario usuario = usuarios.buscarPorId(desafio.usuarioId())</span>
+<span class="fc" id="L387">                .orElseThrow(SegundoFactorInvalidoException::new);</span>
+<span class="fc" id="L388">        ControlDeAcceso control = controles.cargar(usuario.id());</span>
+
+<span class="fc bfc" id="L390" title="All 2 branches covered.">        if (control.estaBloqueado(momento)) {</span>
+<span class="fc" id="L391">            auditoria.registrar(TipoDeEventoDeAcceso.INGRESO_BLOQUEADO,</span>
+<span class="fc" id="L392">                    usuario.id(), comando.cliente());</span>
+<span class="fc" id="L393">            throw new CuentaBloqueadaException(control.esperaRestante(momento));</span>
+        }
+
+<span class="pc bpc" id="L396" title="1 of 6 branches missed.">        if (desafio.estaVerificado() || desafio.estaExpirado(momento) || desafio.alcanzoMaximoIntentos()) {</span>
+<span class="fc" id="L397">            anotarFallo(usuario, control, usuario.correo(), comando.cliente(), momento,</span>
+                    TipoDeEventoDeAcceso.SEGUNDO_FACTOR_INVALIDO);
+<span class="fc" id="L399">            throw new SegundoFactorInvalidoException();</span>
+        }
+
+<span class="fc" id="L402">        String hashIngresado = GenerarDesafioCodigoService.calcularHashSha256(desafio.usuarioId(), comando.codigo().valor());</span>
+<span class="fc" id="L403">        boolean coincide = MessageDigest.isEqual(</span>
+<span class="fc" id="L404">                hashIngresado.getBytes(StandardCharsets.UTF_8),</span>
+<span class="fc" id="L405">                desafio.hashCodigo().getBytes(StandardCharsets.UTF_8));</span>
+
+<span class="fc bfc" id="L407" title="All 2 branches covered.">        if (!coincide) {</span>
+<span class="fc" id="L408">            repositorioDesafioPorCodigo.guardar(desafio.registrarIntentoFallido());</span>
+<span class="fc" id="L409">            anotarFallo(usuario, control, usuario.correo(), comando.cliente(), momento,</span>
+                    TipoDeEventoDeAcceso.SEGUNDO_FACTOR_INVALIDO);
+<span class="fc" id="L411">            throw new SegundoFactorInvalidoException();</span>
+        }
+
+<span class="fc" id="L414">        repositorioDesafioPorCodigo.guardar(desafio.marcarVerificado(momento));</span>
+<span class="fc" id="L415">        controles.guardar(control.registrarAcierto());</span>
+
+<span class="fc" id="L417">        SesionIniciada sesion = abrirSesion(usuario, momento);</span>
+<span class="fc" id="L418">        auditoria.registrar(TipoDeEventoDeAcceso.INGRESO_EXITOSO, usuario.id(), comando.cliente());</span>
+<span class="fc" id="L419">        log.info(&quot;Ingreso completado via OTP por correo/SMS. usuarioId={} ip={}&quot;,</span>
+<span class="fc" id="L420">                usuario.id(), comando.cliente().ip());</span>
+<span class="fc" id="L421">        return Optional.of(sesion);</span>
+    }
+
+    private SesionIniciada abrirSesion(Usuario usuario, Instant momento) {
+<span class="fc" id="L425">        var nuevo = emisor.generarTokenDeRenovacion();</span>
+<span class="fc" id="L426">        RefreshToken token = sesiones.guardarToken(RefreshToken.abrirFamilia(</span>
+<span class="fc" id="L427">                UUID.randomUUID(), usuario.id(), nuevo.huella(), momento));</span>
+
+<span class="fc" id="L429">        Instant expiraElAcceso = momento.plus(SesionIniciada.VIGENCIA_DEL_ACCESO);</span>
+<span class="fc" id="L430">        return new SesionIniciada(</span>
+<span class="fc" id="L431">                emisor.emitir(usuario, momento, expiraElAcceso), expiraElAcceso,</span>
+<span class="fc" id="L432">                nuevo.enClaro(), token.expiraEn());</span>
+    }
+
+    /**
+     * Anota un intento fallido y, si es el que agota la tolerancia, avisa al titular.
+     *
+     * &lt;p&gt;El aviso se manda una sola vez, en el fallo que provoca el bloqueo. Mandarlo en
+     * cada intento posterior convertiria la proteccion en el ataque: bastaria seguir
+     * fallando para inundar de correos a la victima.
+     */
+    private void anotarFallo(Usuario usuario, ControlDeAcceso control,
+                             CorreoElectronico correo, HuellaDeCliente cliente,
+                             Instant momento, TipoDeEventoDeAcceso tipo) {
+<span class="fc" id="L445">        ControlDeAcceso actualizado = control.registrarFallo(momento);</span>
+<span class="fc" id="L446">        controles.guardar(actualizado);</span>
+<span class="fc" id="L447">        auditoria.registrar(tipo, usuario.id(), cliente);</span>
+
+<span class="fc bfc" id="L449" title="All 2 branches covered.">        if (actualizado.acabaDeBloquearse()) {</span>
+<span class="fc" id="L450">            notificador.avisarIngresoPausado(correo);</span>
+<span class="fc" id="L451">            auditoria.registrar(TipoDeEventoDeAcceso.INGRESO_BLOQUEADO, usuario.id(), cliente);</span>
+<span class="fc" id="L452">            log.info(&quot;Ingreso pausado por intentos fallidos. usuarioId={} ip={}&quot;,</span>
+<span class="fc" id="L453">                    usuario.id(), cliente.ip());</span>
+        }
+<span class="fc" id="L455">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

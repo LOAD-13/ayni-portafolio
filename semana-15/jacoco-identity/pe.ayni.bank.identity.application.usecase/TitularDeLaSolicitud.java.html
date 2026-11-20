@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TitularDeLaSolicitud.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">TitularDeLaSolicitud.java</span></div><h1>TitularDeLaSolicitud.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeUsuariosPort;
+
+/**
+ * Quién está detrás del identificador que llega durante el registro (AYNI-321).
+ *
+ * &lt;p&gt;En el registro, el cliente conoce el identificador de su solicitud y no el de su usuario: si
+ * la solicitud tiene titular, ese es el usuario real. Si no lo tiene y tampoco existe un usuario
+ * con ese identificador, es una solicitud &lt;b&gt;señuelo&lt;/b&gt; (ADR-0008, antienumeración: el correo ya
+ * estaba registrado) y quien llama debe responder algo efímero e indistinguible en vez de fallar.
+ *
+ * &lt;p&gt;Esta resolución estaba copiada en {@link GenerarDesafioCodigoService} y en
+ * {@link SeleccionarSegundoFactorService}; vive aquí una sola vez y con sus propias pruebas.
+ *
+ * @param usuarioId el usuario real (el titular de la solicitud, o el identificador recibido)
+ * @param senuelo   {@code true} si no hay titular ni usuario: responder sin persistir nada
+ */
+<span class="fc" id="L23">record TitularDeLaSolicitud(UUID usuarioId, boolean senuelo) {</span>
+
+    /** Los repositorios pueden ser nulos: hay instalaciones del servicio que no los registran. */
+    static TitularDeLaSolicitud de(UUID recibido, RepositorioDeSolicitudesPort solicitudes,
+                                   RepositorioDeUsuariosPort usuarios) {
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        Optional&lt;UUID&gt; titular = solicitudes != null ? solicitudes.titularDe(recibido) : Optional.empty();</span>
+<span class="fc" id="L29">        UUID real = titular.orElse(recibido);</span>
+<span class="pc bpc" id="L30" title="1 of 6 branches missed.">        boolean senuelo = solicitudes != null &amp;&amp; titular.isEmpty()</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">                &amp;&amp; usuarios != null &amp;&amp; usuarios.buscarPorId(real).isEmpty();</span>
+<span class="fc" id="L32">        return new TitularDeLaSolicitud(real, senuelo);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

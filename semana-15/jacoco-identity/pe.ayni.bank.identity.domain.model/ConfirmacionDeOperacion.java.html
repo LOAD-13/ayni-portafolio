@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConfirmacionDeOperacion.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">ConfirmacionDeOperacion.java</span></div><h1>ConfirmacionDeOperacion.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Una peticion de confirmar una operacion con el segundo factor (HU-07, ADR-0031).
+ *
+ * &lt;p&gt;Vive cinco minutos, admite tres intentos y se usa una vez. Guarda la huella de la
+ * operacion, no la operacion: identity no necesita saber a quien se transfiere ni cuanto,
+ * solo garantizar que el token que emite sirve para esa transferencia y para ninguna otra.
+ */
+public final class ConfirmacionDeOperacion {
+
+<span class="fc" id="L17">    public static final Duration VIGENCIA = Duration.ofMinutes(5);</span>
+    public static final int MAXIMO_INTENTOS = 3;
+
+    private final UUID id;
+    private final UUID usuarioId;
+    private final String huella;
+    private final TipoDeSegundoFactor metodo;
+    /** El desafio por codigo enviado al correo; nulo si el metodo es la app autenticadora. */
+    private final UUID desafioCodigoId;
+    private final int intentosFallidos;
+    private final Instant creadaEn;
+    private final Instant expiraEn;
+    private final Instant usadaEn;
+
+    @SuppressWarnings(&quot;java:S107&quot;) // Reconstitucion desde la base: un parametro por columna.
+    private ConfirmacionDeOperacion(UUID id, UUID usuarioId, String huella, TipoDeSegundoFactor metodo,
+                                    UUID desafioCodigoId, int intentosFallidos, Instant creadaEn,
+<span class="fc" id="L34">                                    Instant expiraEn, Instant usadaEn) {</span>
+<span class="fc" id="L35">        this.id = Objects.requireNonNull(id);</span>
+<span class="fc" id="L36">        this.usuarioId = Objects.requireNonNull(usuarioId);</span>
+<span class="fc" id="L37">        this.huella = Objects.requireNonNull(huella);</span>
+<span class="fc" id="L38">        this.metodo = Objects.requireNonNull(metodo);</span>
+<span class="fc" id="L39">        this.desafioCodigoId = desafioCodigoId;</span>
+<span class="fc" id="L40">        this.intentosFallidos = intentosFallidos;</span>
+<span class="fc" id="L41">        this.creadaEn = Objects.requireNonNull(creadaEn);</span>
+<span class="fc" id="L42">        this.expiraEn = Objects.requireNonNull(expiraEn);</span>
+<span class="fc" id="L43">        this.usadaEn = usadaEn;</span>
+<span class="fc" id="L44">    }</span>
+
+    public static ConfirmacionDeOperacion abrir(UUID id, UUID usuarioId, String huella,
+                                                TipoDeSegundoFactor metodo, UUID desafioCodigoId,
+                                                Instant momento) {
+<span class="fc" id="L49">        return new ConfirmacionDeOperacion(id, usuarioId, huella, metodo, desafioCodigoId, 0,</span>
+<span class="fc" id="L50">                momento, momento.plus(VIGENCIA), null);</span>
+    }
+
+    @SuppressWarnings(&quot;java:S107&quot;)
+    public static ConfirmacionDeOperacion reconstituir(UUID id, UUID usuarioId, String huella,
+                                                       TipoDeSegundoFactor metodo, UUID desafioCodigoId,
+                                                       int intentosFallidos, Instant creadaEn,
+                                                       Instant expiraEn, Instant usadaEn) {
+<span class="fc" id="L58">        return new ConfirmacionDeOperacion(id, usuarioId, huella, metodo, desafioCodigoId,</span>
+                intentosFallidos, creadaEn, expiraEn, usadaEn);
+    }
+
+    /** Sirve si no se uso, no caduco y le quedan intentos. */
+    public boolean estaVigente(Instant momento) {
+<span class="fc bfc" id="L64" title="All 6 branches covered.">        return usadaEn == null &amp;&amp; momento.isBefore(expiraEn) &amp;&amp; intentosFallidos &lt; MAXIMO_INTENTOS;</span>
+    }
+
+    public ConfirmacionDeOperacion registrarFallo() {
+<span class="fc" id="L68">        return new ConfirmacionDeOperacion(id, usuarioId, huella, metodo, desafioCodigoId,</span>
+                intentosFallidos + 1, creadaEn, expiraEn, usadaEn);
+    }
+
+    public ConfirmacionDeOperacion usar(Instant momento) {
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        if (!estaVigente(momento)) {</span>
+<span class="nc" id="L74">            throw new ConfirmacionNoDisponibleException();</span>
+        }
+<span class="fc" id="L76">        return new ConfirmacionDeOperacion(id, usuarioId, huella, metodo, desafioCodigoId,</span>
+                intentosFallidos, creadaEn, expiraEn, momento);
+    }
+
+    public int intentosRestantes() {
+<span class="fc" id="L81">        return Math.max(0, MAXIMO_INTENTOS - intentosFallidos);</span>
+    }
+
+    public UUID id() {
+<span class="fc" id="L85">        return id;</span>
+    }
+
+    public UUID usuarioId() {
+<span class="fc" id="L89">        return usuarioId;</span>
+    }
+
+    public String huella() {
+<span class="fc" id="L93">        return huella;</span>
+    }
+
+    public TipoDeSegundoFactor metodo() {
+<span class="fc" id="L97">        return metodo;</span>
+    }
+
+    public UUID desafioCodigoId() {
+<span class="fc" id="L101">        return desafioCodigoId;</span>
+    }
+
+    public int intentosFallidos() {
+<span class="fc" id="L105">        return intentosFallidos;</span>
+    }
+
+    public Instant creadaEn() {
+<span class="fc" id="L109">        return creadaEn;</span>
+    }
+
+    public Instant expiraEn() {
+<span class="fc" id="L113">        return expiraEn;</span>
+    }
+
+    public Instant usadaEn() {
+<span class="fc" id="L117">        return usadaEn;</span>
+    }
+
+    @Override
+    public boolean equals(Object otro) {
+<span class="pc bpc" id="L122" title="2 of 4 branches missed.">        return otro instanceof ConfirmacionDeOperacion c &amp;&amp; id.equals(c.id);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="nc" id="L127">        return id.hashCode();</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="fc" id="L132">        return &quot;ConfirmacionDeOperacion[id=&quot; + id + &quot;, metodo=&quot; + metodo + &quot;, intentos=&quot; + intentosFallidos + &quot;]&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

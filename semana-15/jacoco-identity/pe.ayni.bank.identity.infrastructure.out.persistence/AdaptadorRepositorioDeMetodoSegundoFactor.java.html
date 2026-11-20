@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdaptadorRepositorioDeMetodoSegundoFactor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.persistence</a> &gt; <span class="el_source">AdaptadorRepositorioDeMetodoSegundoFactor.java</span></div><h1>AdaptadorRepositorioDeMetodoSegundoFactor.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.persistence;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.model.MetodoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.model.TipoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.port.out.CifradorDeDatosPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeMetodoSegundoFactorPort;
+
+/**
+ * Implementa {@link RepositorioDeMetodoSegundoFactorPort} sobre JPA.
+ *
+ * &lt;p&gt;El secreto TOTP se cifra en reposo con AES-256-GCM antes de escribirse en la base de
+ * datos y se descifra al reconstituir la entidad de dominio (ADR-0025).
+ */
+@Component
+public class AdaptadorRepositorioDeMetodoSegundoFactor implements RepositorioDeMetodoSegundoFactorPort {
+
+    private final MetodoSegundoFactorJpaRepository jpaRepository;
+    private final CifradorDeDatosPort cifrador;
+
+    public AdaptadorRepositorioDeMetodoSegundoFactor(MetodoSegundoFactorJpaRepository jpaRepository,
+<span class="fc" id="L27">                                                     CifradorDeDatosPort cifrador) {</span>
+<span class="fc" id="L28">        this.jpaRepository = jpaRepository;</span>
+<span class="fc" id="L29">        this.cifrador = cifrador;</span>
+<span class="fc" id="L30">    }</span>
+
+    @Override
+    public Optional&lt;MetodoDeSegundoFactor&gt; buscarPorUsuarioYTipo(UUID usuarioId, TipoDeSegundoFactor tipo) {
+<span class="fc" id="L34">        return jpaRepository.findByUsuarioIdAndTipo(usuarioId, tipo)</span>
+<span class="fc" id="L35">                .map(this::aDominio);</span>
+    }
+
+    @Override
+    public List&lt;MetodoDeSegundoFactor&gt; listarPorUsuario(UUID usuarioId) {
+<span class="fc" id="L40">        return jpaRepository.findByUsuarioId(usuarioId).stream()</span>
+<span class="fc" id="L41">                .map(this::aDominio)</span>
+<span class="fc" id="L42">                .toList();</span>
+    }
+
+    @Override
+    public MetodoDeSegundoFactor guardar(MetodoDeSegundoFactor metodo) {
+<span class="fc bfc" id="L47" title="All 2 branches covered.">        String secretoCifrado = metodo.secreto() != null ? cifrador.cifrar(metodo.secreto()) : null;</span>
+<span class="fc" id="L48">        MetodoSegundoFactorEntity entity = new MetodoSegundoFactorEntity(</span>
+<span class="fc" id="L49">                metodo.id(),</span>
+<span class="fc" id="L50">                metodo.usuarioId(),</span>
+<span class="fc" id="L51">                metodo.tipo(),</span>
+                secretoCifrado,
+<span class="fc" id="L53">                metodo.creadoEn(),</span>
+<span class="fc" id="L54">                metodo.confirmadoEn()</span>
+        );
+<span class="fc" id="L56">        jpaRepository.save(entity);</span>
+<span class="fc" id="L57">        return metodo;</span>
+    }
+
+    private MetodoDeSegundoFactor aDominio(MetodoSegundoFactorEntity entity) {
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        String secretoEnClaro = entity.getSecreto() != null ? cifrador.descifrar(entity.getSecreto()) : null;</span>
+<span class="fc" id="L62">        return MetodoDeSegundoFactor.reconstituir(</span>
+<span class="fc" id="L63">                entity.getId(),</span>
+<span class="fc" id="L64">                entity.getUsuarioId(),</span>
+<span class="fc" id="L65">                entity.getTipo(),</span>
+                secretoEnClaro,
+<span class="fc" id="L67">                entity.getCreadoEn(),</span>
+<span class="fc" id="L68">                entity.getConfirmadoEn()</span>
+        );
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

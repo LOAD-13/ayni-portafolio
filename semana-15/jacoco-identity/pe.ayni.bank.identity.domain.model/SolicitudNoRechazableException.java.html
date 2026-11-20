@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SolicitudNoRechazableException.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">SolicitudNoRechazableException.java</span></div><h1>SolicitudNoRechazableException.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+/**
+ * La solicitud no se puede rechazar.
+ *
+ * &lt;p&gt;{@code existe} distingue los dos casos porque se responden distinto: una solicitud que
+ * no existe o que es un senuelo sin titular (ADR-0008) se trata como inexistente, igual que
+ * al aprobar; una que ya se cerro (aprobada, rechazada o vencida) existe, pero su resultado
+ * ya no se puede cambiar.
+ */
+public class SolicitudNoRechazableException extends RuntimeException {
+
+    private final boolean existe;
+
+    private SolicitudNoRechazableException(String motivo, boolean existe) {
+<span class="fc" id="L16">        super(motivo);</span>
+<span class="fc" id="L17">        this.existe = existe;</span>
+<span class="fc" id="L18">    }</span>
+
+    public static SolicitudNoRechazableException inexistente() {
+<span class="fc" id="L21">        return new SolicitudNoRechazableException(&quot;La solicitud no existe o es un senuelo sin titular.&quot;, false);</span>
+    }
+
+    public static SolicitudNoRechazableException cerrada(String estado) {
+<span class="fc" id="L25">        return new SolicitudNoRechazableException(&quot;La solicitud ya esta &quot; + estado + &quot;: no se puede rechazar.&quot;, true);</span>
+    }
+
+    public boolean existe() {
+<span class="fc" id="L29">        return existe;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GestionarFalloDeVerificacionKycService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">GestionarFalloDeVerificacionKycService.java</span></div><h1>GestionarFalloDeVerificacionKycService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.ResultadoDelIntentoKyc;
+import pe.ayni.bank.identity.domain.model.TipoDeDocumentoKyc;
+import pe.ayni.bank.identity.domain.model.Usuario;
+import pe.ayni.bank.identity.domain.port.in.GestionarFalloDeVerificacionKycUseCase;
+import pe.ayni.bank.identity.domain.port.out.NotificadorDeVerificacionKycPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeUsuariosPort;
+
+/**
+ * Implementa el limite de tres intentos por lado del DNI y la derivacion a revision manual
+ * (AYNI-13, ADR-0021 y ADR-0028), y el aviso al solicitante cuando eso ocurre (ADR-0024).
+ *
+ * &lt;p&gt;Una solicitud que ya esta en revision manual no suma mas intentos ni vuelve a avisar:
+ * un cuarto intento sobre ella se responde como derivada (escenario 4 de Jira), sin que el
+ * contador pase de tres ni el titular reciba el mismo correo dos veces.
+ */
+@Service
+public class GestionarFalloDeVerificacionKycService implements GestionarFalloDeVerificacionKycUseCase {
+
+<span class="fc" id="L29">    private static final Logger log = LoggerFactory.getLogger(GestionarFalloDeVerificacionKycService.class);</span>
+
+    /** Criterio de aceptacion de HU-02: &quot;maximo 3 intentos de captura por lado&quot;. */
+    static final int LIMITE_DE_INTENTOS_POR_LADO = 3;
+
+    private final RepositorioDeSolicitudesPort solicitudes;
+    private final RepositorioDeUsuariosPort usuarios;
+    private final NotificadorDeVerificacionKycPort notificador;
+
+    public GestionarFalloDeVerificacionKycService(RepositorioDeSolicitudesPort solicitudes,
+                                                  RepositorioDeUsuariosPort usuarios,
+<span class="fc" id="L40">                                                  NotificadorDeVerificacionKycPort notificador) {</span>
+<span class="fc" id="L41">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L42">        this.usuarios = usuarios;</span>
+<span class="fc" id="L43">        this.notificador = notificador;</span>
+<span class="fc" id="L44">    }</span>
+
+    @Override
+    @Transactional
+    public ResultadoDelIntentoKyc registrarFalloDeUsuario(UUID solicitudId, TipoDeDocumentoKyc lado) {
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (solicitudes.estaEnRevisionManual(solicitudId)) {</span>
+<span class="fc" id="L50">            return ResultadoDelIntentoKyc.derivada();</span>
+        }
+
+<span class="fc" id="L53">        int intentos = solicitudes.registrarIntentoFallidoDeKyc(solicitudId, lado);</span>
+
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        if (intentos &gt;= LIMITE_DE_INTENTOS_POR_LADO) {</span>
+<span class="fc" id="L56">            derivarARevisionManual(solicitudId,</span>
+                    &quot;Solicitud derivada a revision manual tras agotar los {} intentos del {}. solicitudId={}&quot;,
+<span class="fc" id="L58">                    LIMITE_DE_INTENTOS_POR_LADO, lado, solicitudId);</span>
+<span class="fc" id="L59">            return ResultadoDelIntentoKyc.derivada();</span>
+        }
+
+<span class="fc" id="L62">        log.info(&quot;Intento de verificacion KYC fallido en el {} ({}/{}). solicitudId={}&quot;,</span>
+<span class="fc" id="L63">                lado, intentos, LIMITE_DE_INTENTOS_POR_LADO, solicitudId);</span>
+<span class="fc" id="L64">        return ResultadoDelIntentoKyc.puedeReintentar(LIMITE_DE_INTENTOS_POR_LADO - intentos);</span>
+    }
+
+    @Override
+    @Transactional
+    public void derivarPorServicioNoDisponible(UUID solicitudId) {
+<span class="fc" id="L70">        derivarARevisionManual(solicitudId,</span>
+                &quot;Solicitud derivada a revision manual: kyc-service no disponible. solicitudId={}&quot;,
+                solicitudId);
+<span class="fc" id="L73">    }</span>
+
+    @Override
+    @Transactional
+    public void derivarPorDiscrepancia(UUID solicitudId) {
+<span class="fc" id="L78">        derivarARevisionManual(solicitudId,</span>
+                &quot;Solicitud derivada a revision manual: el DNI no cuadra con lo declarado. solicitudId={}&quot;,
+                solicitudId);
+<span class="fc" id="L81">    }</span>
+
+    @Override
+    @Transactional
+    public void derivarParaCotejoFacial(UUID solicitudId) {
+<span class="fc" id="L86">        derivarARevisionManual(solicitudId,</span>
+                &quot;Solicitud derivada a un operador para el cotejo facial de la selfie. solicitudId={}&quot;,
+                solicitudId);
+<span class="fc" id="L89">    }</span>
+
+    /**
+     * Marca la solicitud y avisa al titular, una sola vez. Sin titular (senuelo, o el usuario
+     * ya no existe) no hay a quien avisar; eso no es un fallo de esta operacion, es el mismo
+     * caso ya resuelto en {@code AprobarSolicitudService}.
+     */
+    private void derivarARevisionManual(UUID solicitudId, String plantillaDeLog, Object... argumentos) {
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (solicitudes.estaEnRevisionManual(solicitudId)) {</span>
+<span class="fc" id="L98">            return;</span>
+        }
+<span class="fc" id="L100">        solicitudes.marcarEnRevisionManual(solicitudId);</span>
+<span class="fc" id="L101">        log.info(plantillaDeLog, argumentos);</span>
+
+<span class="fc" id="L103">        solicitudes.titularDe(solicitudId)</span>
+<span class="fc" id="L104">                .flatMap(usuarios::buscarPorId)</span>
+<span class="fc" id="L105">                .map(Usuario::correo)</span>
+<span class="fc" id="L106">                .ifPresent(notificador::avisarEnRevisionManual);</span>
+<span class="fc" id="L107">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

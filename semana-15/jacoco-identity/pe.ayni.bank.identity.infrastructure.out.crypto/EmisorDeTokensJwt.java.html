@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EmisorDeTokensJwt.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.crypto</a> &gt; <span class="el_source">EmisorDeTokensJwt.java</span></div><h1>EmisorDeTokensJwt.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.crypto;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Date;
+
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.model.TokenDeRenovacion;
+import pe.ayni.bank.identity.domain.model.Usuario;
+import pe.ayni.bank.identity.domain.port.out.EmisorDeTokensDeAccesoPort;
+
+/**
+ * Token de acceso como JWT firmado con HS256, y tokens de renovacion aleatorios.
+ *
+ * &lt;p&gt;&lt;strong&gt;Por que HS256 y no RS256.&lt;/strong&gt; Hoy el unico que verifica la firma es el
+ * gateway, y comparte despliegue y secretos con este servicio: una clave simetrica basta y
+ * evita gestionar un par de claves y su rotacion. Cuando haya un tercero que deba verificar
+ * sin poder firmar —una aplicacion movil de otro equipo, por ejemplo— habra que pasar a
+ * RS256, y entonces cambia este adaptador y nada mas.
+ *
+ * &lt;p&gt;&lt;strong&gt;Que lleva dentro y que no.&lt;/strong&gt; El identificador del usuario, su estado y
+ * poco mas. Ni el correo, ni el celular, ni el documento: un JWT no va cifrado, solo
+ * firmado, y cualquiera que lo intercepte lee su contenido. Lo que sobra ahi es una fuga.
+ *
+ * &lt;p&gt;El estado si viaja, y es deliberado: el panel necesita saber si mostrar «verificacion
+ * pendiente» sin tener que preguntar por cada carga de pagina. No es un permiso —quien
+ * decide si se puede operar es el servicio, no el token—, es informacion de presentacion.
+ */
+@Component
+public class EmisorDeTokensJwt implements EmisorDeTokensDeAccesoPort {
+
+    /** Bytes de aleatoriedad del token de renovacion. 256 bits no se adivinan. */
+    private static final int BYTES_DEL_TOKEN = 32;
+
+    private static final String EMISOR = &quot;ayni-identity-service&quot;;
+
+    private final byte[] clave;
+<span class="fc" id="L51">    private final SecureRandom aleatorio = new SecureRandom();</span>
+
+<span class="fc" id="L53">    public EmisorDeTokensJwt(@Value(&quot;${ayni.jwt.clave}&quot;) String claveBase64) {</span>
+<span class="fc" id="L54">        byte[] bytes = Base64.getDecoder().decode(claveBase64);</span>
+        // HS256 exige al menos 256 bits. Nimbus lo comprobaria al firmar, es decir en el
+        // primer ingreso; comprobarlo aqui hace que el servicio no arranque siquiera.
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (bytes.length &lt; 32) {</span>
+<span class="fc" id="L58">            throw new IllegalStateException(</span>
+                    &quot;La clave de firma del JWT debe tener al menos 32 bytes en Base64.&quot;);
+        }
+<span class="fc" id="L61">        this.clave = bytes;</span>
+<span class="fc" id="L62">    }</span>
+
+    @Override
+    public String emitir(Usuario usuario, Instant momento, Instant expiraEn) {
+        try {
+<span class="fc" id="L67">            JWTClaimsSet declaraciones = new JWTClaimsSet.Builder()</span>
+<span class="fc" id="L68">                    .issuer(EMISOR)</span>
+<span class="fc" id="L69">                    .subject(usuario.id().toString())</span>
+<span class="fc" id="L70">                    .claim(&quot;estado&quot;, usuario.estado().name())</span>
+<span class="fc" id="L71">                    .issueTime(Date.from(momento))</span>
+<span class="fc" id="L72">                    .expirationTime(Date.from(expiraEn))</span>
+                    // Identificador unico del token. Permite revocarlo uno a uno cuando
+                    // haga falta, sin tener que invalidar la clave de firma entera.
+<span class="fc" id="L75">                    .jwtID(java.util.UUID.randomUUID().toString())</span>
+<span class="fc" id="L76">                    .build();</span>
+
+<span class="fc" id="L78">            SignedJWT jwt = new SignedJWT(</span>
+                    new JWSHeader(JWSAlgorithm.HS256), declaraciones);
+<span class="fc" id="L80">            jwt.sign(new MACSigner(clave));</span>
+
+<span class="fc" id="L82">            return jwt.serialize();</span>
+<span class="nc" id="L83">        } catch (JOSEException e) {</span>
+<span class="nc" id="L84">            throw new IllegalStateException(&quot;No se pudo firmar el token de acceso.&quot;, e);</span>
+        }
+    }
+
+    @Override
+    public TokenDeRenovacion generarTokenDeRenovacion() {
+<span class="fc" id="L90">        byte[] bytes = new byte[BYTES_DEL_TOKEN];</span>
+<span class="fc" id="L91">        aleatorio.nextBytes(bytes);</span>
+        // Sin relleno y con alfabeto seguro para URL: acaba en una cookie.
+<span class="fc" id="L93">        String enClaro = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);</span>
+
+<span class="fc" id="L95">        return new TokenDeRenovacion(enClaro, huellaDe(enClaro));</span>
+    }
+
+    /**
+     * Huella SHA-256 del token.
+     *
+     * &lt;p&gt;Basta SHA-256 y no hace falta Argon2id: a diferencia de una contrasena, esto es un
+     * valor aleatorio de 256 bits. No hay diccionario que lo adivine, asi que encarecer el
+     * calculo solo serviria para hacer lenta cada renovacion.
+     */
+    @Override
+    public String huellaDe(String tokenEnClaro) {
+        try {
+<span class="fc" id="L108">            byte[] resumen = MessageDigest.getInstance(&quot;SHA-256&quot;)</span>
+<span class="fc" id="L109">                    .digest(tokenEnClaro.getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L110">            return Base64.getEncoder().encodeToString(resumen);</span>
+<span class="nc" id="L111">        } catch (NoSuchAlgorithmException e) {</span>
+<span class="nc" id="L112">            throw new IllegalStateException(&quot;SHA-256 no disponible en esta JVM.&quot;, e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

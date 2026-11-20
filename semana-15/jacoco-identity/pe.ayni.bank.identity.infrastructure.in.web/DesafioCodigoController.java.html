@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DesafioCodigoController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.in.web</a> &gt; <span class="el_source">DesafioCodigoController.java</span></div><h1>DesafioCodigoController.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.in.web;
+
+import java.util.UUID;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import pe.ayni.bank.identity.domain.model.ResultadoGeneracionDesafio;
+import pe.ayni.bank.identity.domain.port.in.GenerarDesafioCodigoUseCase;
+import pe.ayni.bank.identity.domain.port.in.VerificarDesafioCodigoUseCase;
+
+/** Endpoint REST para la generación y verificación de desafíos OTP (HU-22 / AYNI-128). */
+@RestController
+@RequestMapping(&quot;/api/v1/segundo-factor/desafio&quot;)
+public class DesafioCodigoController {
+
+    private final GenerarDesafioCodigoUseCase generarDesafioUseCase;
+    private final VerificarDesafioCodigoUseCase verificarDesafioUseCase;
+
+    public DesafioCodigoController(GenerarDesafioCodigoUseCase generarDesafioUseCase,
+<span class="fc" id="L26">                                   VerificarDesafioCodigoUseCase verificarDesafioUseCase) {</span>
+<span class="fc" id="L27">        this.generarDesafioUseCase = generarDesafioUseCase;</span>
+<span class="fc" id="L28">        this.verificarDesafioUseCase = verificarDesafioUseCase;</span>
+<span class="fc" id="L29">    }</span>
+
+    @PostMapping(&quot;/usuario/{usuarioId}/generar&quot;)
+    public ResponseEntity&lt;DesafioCodigoDto&gt; generarDesafio(
+            @PathVariable UUID usuarioId,
+            @Valid @RequestBody SolicitudGenerarDesafioDto cuerpo) {
+
+<span class="fc" id="L36">        ResultadoGeneracionDesafio resultado = generarDesafioUseCase.generar(usuarioId, cuerpo.tipoFactor());</span>
+<span class="fc" id="L37">        return ResponseEntity.ok(DesafioCodigoDto.desde(resultado.desafio()));</span>
+    }
+
+    @PostMapping(&quot;/{desafioId}/verificar&quot;)
+    public ResponseEntity&lt;Void&gt; verificarDesafio(
+            @PathVariable UUID desafioId,
+            @Valid @RequestBody SolicitudVerificarDesafioDto cuerpo) {
+
+<span class="fc" id="L45">        verificarDesafioUseCase.verificar(desafioId, cuerpo.codigo());</span>
+<span class="fc" id="L46">        return ResponseEntity.ok().build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

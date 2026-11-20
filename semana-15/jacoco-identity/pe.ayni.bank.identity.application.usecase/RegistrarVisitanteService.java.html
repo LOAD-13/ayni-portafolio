@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegistrarVisitanteService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">RegistrarVisitanteService.java</span></div><h1>RegistrarVisitanteService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.Celular;
+import pe.ayni.bank.identity.domain.model.ComandoDeRegistro;
+import pe.ayni.bank.identity.domain.model.Consentimiento;
+import pe.ayni.bank.identity.domain.model.ContrasenaCifrada;
+import pe.ayni.bank.identity.domain.model.ContrasenaInvalidaException;
+import pe.ayni.bank.identity.domain.model.CorreoElectronico;
+import pe.ayni.bank.identity.domain.model.DocumentoDeIdentidad;
+import pe.ayni.bank.identity.domain.model.FechaDeNacimiento;
+import pe.ayni.bank.identity.domain.model.IdentidadDeclarada;
+import pe.ayni.bank.identity.domain.model.RequisitoDeContrasena;
+import pe.ayni.bank.identity.domain.model.TipoDocumento;
+import pe.ayni.bank.identity.domain.model.ResultadoDeRegistro;
+import pe.ayni.bank.identity.domain.model.Usuario;
+import pe.ayni.bank.identity.domain.port.in.RegistrarVisitanteUseCase;
+import pe.ayni.bank.identity.domain.port.out.CifradorDeContrasenasPort;
+import pe.ayni.bank.identity.domain.port.out.NotificadorDeRegistroPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeUsuariosPort;
+import pe.ayni.bank.identity.domain.service.PoliticaDeContrasena;
+
+/**
+ * Orquesta HU-01. Las reglas viven en el dominio; aqui solo se decide el orden y la
+ * frontera transaccional.
+ *
+ * &lt;p&gt;Ver ADR-0008 para la decision de antienumeracion.
+ */
+@Service
+public class RegistrarVisitanteService implements RegistrarVisitanteUseCase {
+
+<span class="fc" id="L43">    private static final Logger log = LoggerFactory.getLogger(RegistrarVisitanteService.class);</span>
+
+    /**
+     * Version de los terminos que se acepta al registrarse. Se guarda con cada
+     * consentimiento: si los terminos cambian, hay que poder saber cuales acepto cada
+     * persona, no solo que acepto algo.
+     */
+    private static final String VERSION_DE_TERMINOS = &quot;v1&quot;;
+
+    private final RepositorioDeUsuariosPort usuarios;
+    private final RepositorioDeSolicitudesPort solicitudes;
+    private final CifradorDeContrasenasPort cifrador;
+    private final NotificadorDeRegistroPort notificador;
+    private final Clock reloj;
+
+    public RegistrarVisitanteService(RepositorioDeUsuariosPort usuarios,
+                                     RepositorioDeSolicitudesPort solicitudes,
+                                     CifradorDeContrasenasPort cifrador,
+                                     NotificadorDeRegistroPort notificador,
+<span class="fc" id="L62">                                     Clock reloj) {</span>
+<span class="fc" id="L63">        this.usuarios = usuarios;</span>
+<span class="fc" id="L64">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L65">        this.cifrador = cifrador;</span>
+<span class="fc" id="L66">        this.notificador = notificador;</span>
+<span class="fc" id="L67">        this.reloj = reloj;</span>
+<span class="fc" id="L68">    }</span>
+
+    @Override
+    @Transactional
+    public ResultadoDeRegistro registrar(ComandoDeRegistro comando) {
+        // 1. Validaciones de formato y politica. Estas SI producen errores explicitos:
+        //    decirle a alguien que su contrasena necesita un simbolo no revela nada
+        //    sobre quien tiene cuenta en Ayni.
+<span class="fc" id="L76">        List&lt;RequisitoDeContrasena&gt; incumplidos =</span>
+<span class="fc" id="L77">                PoliticaDeContrasena.evaluar(comando.contrasena());</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (!incumplidos.isEmpty()) {</span>
+<span class="fc" id="L79">            throw new ContrasenaInvalidaException(incumplidos);</span>
+        }
+
+<span class="fc" id="L82">        Instant momento = reloj.instant();</span>
+<span class="fc" id="L83">        Consentimiento consentimiento =</span>
+<span class="fc" id="L84">                Consentimiento.otorgar(comando.aceptaTerminos(), momento, VERSION_DE_TERMINOS);</span>
+
+<span class="fc" id="L86">        CorreoElectronico correo = new CorreoElectronico(comando.correo());</span>
+<span class="fc" id="L87">        Celular celular = new Celular(comando.celular());</span>
+
+        // La identidad se compone antes de mirar si el correo existe, y no despues. Si se
+        // compusiera dentro de la rama del registro nuevo, un documento mal formado seria
+        // un 400 cuando el correo esta libre y un 202 cuando ya esta tomado: la diferencia
+        // volveria a delatar que cuentas existen, por la puerta de atras. Ver ADR-0008.
+<span class="fc" id="L93">        IdentidadDeclarada identidad = componerIdentidad(comando, momento);</span>
+
+        // 2. A partir de aqui, la respuesta es identica exista o no el correo.
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        if (usuarios.existeCorreo(correo)) {</span>
+<span class="fc" id="L97">            return responderSinDelatarQueLaCuentaExiste(correo, comando.contrasena());</span>
+        }
+
+<span class="fc" id="L100">        ContrasenaCifrada contrasena = cifrador.cifrar(comando.contrasena());</span>
+<span class="fc" id="L101">        Usuario usuario = usuarios.guardar(Usuario.registrar(</span>
+<span class="fc" id="L102">                UUID.randomUUID(), correo, celular, contrasena, consentimiento, momento));</span>
+
+<span class="fc" id="L104">        UUID solicitudId = solicitudes.abrirPara(usuario.id(), identidad);</span>
+<span class="fc" id="L105">        notificador.enviarBienvenida(correo, solicitudId);</span>
+
+        // El correo va enmascarado. Un log de aplicacion lo leen operaciones, soporte y
+        // cualquiera con acceso a Loki; el correo es dato personal segun la Ley N.o 29733.
+<span class="fc" id="L109">        log.info(&quot;Registro completado. usuarioId={} correo={}&quot;,</span>
+<span class="fc" id="L110">                usuario.id(), correo.enmascarado());</span>
+
+<span class="fc" id="L112">        return ResultadoDeRegistro.aceptado(solicitudId);</span>
+    }
+
+    /**
+     * Convierte los datos de identidad en objetos de valor ya validados.
+     *
+     * &lt;p&gt;La mayoria de edad se comprueba contra el {@code Clock} inyectado y no contra
+     * {@code LocalDate.now()}: si dependiera del reloj del sistema, la prueba que verifica
+     * el limite de los dieciocho anos dejaria de valer al dia siguiente de escribirla.
+     */
+    private IdentidadDeclarada componerIdentidad(ComandoDeRegistro comando, Instant momento) {
+<span class="fc" id="L123">        LocalDate hoy = LocalDate.ofInstant(momento, reloj.getZone());</span>
+
+<span class="fc" id="L125">        return new IdentidadDeclarada(</span>
+<span class="fc" id="L126">                comando.nombres(),</span>
+<span class="fc" id="L127">                comando.apellidos(),</span>
+                new DocumentoDeIdentidad(
+<span class="fc" id="L129">                        TipoDocumento.de(comando.tipoDocumento()), comando.numeroDocumento()),</span>
+<span class="fc" id="L130">                FechaDeNacimiento.de(comando.fechaNacimiento(), hoy));</span>
+    }
+
+    /**
+     * Escenario 2 de HU-01: el correo ya esta registrado.
+     *
+     * &lt;p&gt;No se crea ningun usuario, pero &lt;strong&gt;si se deriva la contrasena igualmente&lt;/strong&gt;.
+     * Sin esa derivacion la respuesta llegaria en unos pocos milisegundos, frente a las
+     * decenas que cuesta Argon2id en el camino normal, y esa diferencia de tiempo es un
+     * oraculo tan util como devolver un 409: basta cronometrar. Devolver el mismo cuerpo
+     * por un canal y delatarlo por el otro no protege nada.
+     *
+     * &lt;p&gt;Al titular legitimo si se le avisa por correo. Es el unico que tiene derecho a
+     * saber que alguien intento registrarse con su direccion.
+     */
+    private ResultadoDeRegistro responderSinDelatarQueLaCuentaExiste(
+            CorreoElectronico correo, String contrasenaEnClaro) {
+
+<span class="fc" id="L148">        cifrador.cifrar(contrasenaEnClaro);</span>
+
+<span class="fc" id="L150">        UUID senuelo = solicitudes.abrirSenuelo();</span>
+<span class="fc" id="L151">        notificador.avisarIntentoDeRegistroSobreCuentaExistente(correo);</span>
+
+<span class="fc" id="L153">        log.info(&quot;Intento de registro sobre una cuenta existente. correo={} senuelo={}&quot;,</span>
+<span class="fc" id="L154">                correo.enmascarado(), senuelo);</span>
+
+<span class="fc" id="L156">        return ResultadoDeRegistro.aceptado(senuelo);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

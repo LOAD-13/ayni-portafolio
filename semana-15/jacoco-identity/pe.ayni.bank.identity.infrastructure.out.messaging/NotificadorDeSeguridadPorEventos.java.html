@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificadorDeSeguridadPorEventos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.messaging</a> &gt; <span class="el_source">NotificadorDeSeguridadPorEventos.java</span></div><h1>NotificadorDeSeguridadPorEventos.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.messaging;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.model.CorreoElectronico;
+import pe.ayni.bank.identity.domain.port.out.NotificadorDeSeguridadPort;
+
+/**
+ * Implementacion provisional de los avisos de seguridad, por el mismo motivo y con las
+ * mismas cautelas que {@link NotificadorDeRegistroPorEventos}: la entrega real la hara
+ * {@code ayni-notification-service} a traves del outbox (ADR-0003), y eso llega con HU-13.
+ *
+ * &lt;p&gt;Estos dos avisos son distintos de los del registro en una cosa: se mandan a alguien
+ * que &lt;strong&gt;si&lt;/strong&gt; es cliente, y le cuentan algo que solo el tiene derecho a saber.
+ * Por eso el correo va enmascarado tambien aqui: que la persona exista no autoriza a dejar
+ * su direccion escrita en un log que lee todo el equipo.
+ */
+@Component
+@Profile(&quot;!prod&quot;)
+<span class="nc" id="L23">public class NotificadorDeSeguridadPorEventos implements NotificadorDeSeguridadPort {</span>
+
+<span class="nc" id="L25">    private static final Logger log =</span>
+<span class="nc" id="L26">            LoggerFactory.getLogger(NotificadorDeSeguridadPorEventos.class);</span>
+
+    @Override
+    public void avisarIngresoPausado(CorreoElectronico correo) {
+<span class="nc" id="L30">        anotar(&quot;INGRESO_PAUSADO&quot;, correo);</span>
+<span class="nc" id="L31">    }</span>
+
+    @Override
+    public void avisarSesionCerradaPorSeguridad(CorreoElectronico correo) {
+<span class="nc" id="L35">        anotar(&quot;SESION_CERRADA_POR_SEGURIDAD&quot;, correo);</span>
+<span class="nc" id="L36">    }</span>
+
+    /**
+     * El enmascarado solo se calcula si el nivel esta activo.
+     *
+     * &lt;p&gt;Los argumentos de una llamada al log se evaluan siempre, aunque el nivel este
+     * apagado y la linea no llegue a escribirse. Con dos llamadas no importa; con una que
+     * se ejecute en cada intento fallido de ingreso, si.
+     */
+    private void anotar(String plantilla, CorreoElectronico correo) {
+<span class="nc bnc" id="L46" title="All 2 branches missed.">        if (log.isInfoEnabled()) {</span>
+<span class="nc" id="L47">            log.info(&quot;Pendiente de publicar por outbox: plantilla={} destinatario={}&quot;,</span>
+<span class="nc" id="L48">                    plantilla, correo.enmascarado());</span>
+        }
+<span class="nc" id="L50">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

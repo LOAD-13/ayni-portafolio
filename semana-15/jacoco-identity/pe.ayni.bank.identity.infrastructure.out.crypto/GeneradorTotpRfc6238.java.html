@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GeneradorTotpRfc6238.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.crypto</a> &gt; <span class="el_source">GeneradorTotpRfc6238.java</span></div><h1>GeneradorTotpRfc6238.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.crypto;
+
+import java.net.URLEncoder;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.model.CodigoTotp;
+import pe.ayni.bank.identity.domain.model.CorreoElectronico;
+import pe.ayni.bank.identity.domain.model.SecretoTotp;
+import pe.ayni.bank.identity.domain.port.out.GeneradorDeTotpPort;
+
+/**
+ * TOTP segun RFC 6238, escrito a mano sobre {@code javax.crypto}.
+ *
+ * &lt;p&gt;&lt;strong&gt;Por que sin biblioteca.&lt;/strong&gt; El algoritmo entero cabe en este fichero: un
+ * HMAC-SHA1 sobre el numero de intervalo, un truncado dinamico y un modulo. Traer una
+ * dependencia para esto significaria anadir al arbol —y a los informes de Trivy— codigo de
+ * terceros que hay que mantener al dia, a cambio de ahorrar cuarenta lineas que ademas
+ * conviene tener a la vista, porque son las que deciden si alguien entra o no.
+ *
+ * &lt;p&gt;&lt;strong&gt;Por que SHA-1.&lt;/strong&gt; Es lo que fija la RFC 6238 por defecto y lo unico que
+ * aceptan sin configurar Google Authenticator, Authy y el resto. Las debilidades conocidas
+ * de SHA-1 son de colision, y aqui no se usa como firma sino dentro de un HMAC con una
+ * clave secreta, donde no aplican. Cambiarlo a SHA-256 dejaria los codigos ilegibles para
+ * la mayoria de aplicaciones.
+ */
+@Component
+<span class="fc" id="L37">public class GeneradorTotpRfc6238 implements GeneradorDeTotpPort {</span>
+
+    /** Duracion de cada codigo. La pantalla aprobada muestra la cuenta atras sobre esto. */
+    private static final long SEGUNDOS_POR_INTERVALO = 30;
+
+    /**
+     * Ventanas adicionales que se aceptan hacia atras y hacia delante.
+     *
+     * &lt;p&gt;Una sola. Entre que alguien lee el codigo y lo teclea pasan segundos, y los relojes
+     * de los moviles no van sincronizados al milisegundo. Sin tolerancia, un codigo correcto
+     * falla por poco y el usuario no entiende nada; con demasiada, el codigo deja de ser
+     * temporal. Uno es lo que recomienda la propia RFC.
+     */
+    private static final int VENTANA = 1;
+
+    private static final String ALGORITMO_HMAC = &quot;HmacSHA1&quot;;
+    private static final String ALFABETO_BASE32 = &quot;ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&quot;;
+    private static final String EMISOR = &quot;Ayni Bank&quot;;
+
+<span class="fc" id="L56">    private final SecureRandom aleatorio = new SecureRandom();</span>
+
+    @Override
+    public SecretoTotp generarSecreto() {
+<span class="fc" id="L60">        StringBuilder secreto = new StringBuilder(SecretoTotp.longitud());</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        for (int i = 0; i &lt; SecretoTotp.longitud(); i++) {</span>
+<span class="fc" id="L62">            secreto.append(ALFABETO_BASE32.charAt(aleatorio.nextInt(ALFABETO_BASE32.length())));</span>
+        }
+<span class="fc" id="L64">        return new SecretoTotp(secreto.toString());</span>
+    }
+
+    @Override
+    public boolean verificar(SecretoTotp secreto, CodigoTotp codigo, Instant momento) {
+<span class="fc" id="L69">        long intervalo = momento.getEpochSecond() / SEGUNDOS_POR_INTERVALO;</span>
+<span class="fc" id="L70">        byte[] clave = decodificarBase32(secreto.valor());</span>
+
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        for (int desplazamiento = -VENTANA; desplazamiento &lt;= VENTANA; desplazamiento++) {</span>
+<span class="fc" id="L73">            String esperado = calcular(clave, intervalo + desplazamiento);</span>
+            // Comparacion en tiempo constante: comparar con equals() revela por donde
+            // empezo a diferir el codigo, y con suficientes intentos eso se puede medir.
+<span class="fc bfc" id="L76" title="All 2 branches covered.">            if (MessageDigest.isEqual(esperado.getBytes(StandardCharsets.US_ASCII),</span>
+<span class="fc" id="L77">                    codigo.valor().getBytes(StandardCharsets.US_ASCII))) {</span>
+<span class="fc" id="L78">                return true;</span>
+            }
+        }
+<span class="fc" id="L81">        return false;</span>
+    }
+
+    @Override
+    public String uriDeAprovisionamiento(SecretoTotp secreto, CorreoElectronico correo) {
+<span class="fc" id="L86">        String etiqueta = URLEncoder.encode(EMISOR + &quot;:&quot; + correo.valor(),</span>
+                StandardCharsets.UTF_8);
+<span class="fc" id="L88">        String emisor = URLEncoder.encode(EMISOR, StandardCharsets.UTF_8);</span>
+
+<span class="fc" id="L90">        return &quot;otpauth://totp/&quot; + etiqueta</span>
+<span class="fc" id="L91">                + &quot;?secret=&quot; + secreto.valor()</span>
+                + &quot;&amp;issuer=&quot; + emisor
+                + &quot;&amp;algorithm=SHA1&quot;
+                + &quot;&amp;digits=&quot; + CodigoTotp.DIGITOS
+                + &quot;&amp;period=&quot; + SEGUNDOS_POR_INTERVALO;
+    }
+
+    /**
+     * El nucleo de la RFC 6238: HMAC del intervalo, truncado dinamico y modulo.
+     *
+     * &lt;p&gt;&lt;strong&gt;Sobre el aviso de SHA-1.&lt;/strong&gt; Los analizadores marcan cualquier uso de
+     * SHA-1 como algoritmo debil, y en el caso general tienen razon. Aqui no aplica, por dos
+     * motivos: SHA-1 no se usa como resumen para verificar integridad —donde las colisiones
+     * importan— sino &lt;strong&gt;dentro de un HMAC con clave secreta&lt;/strong&gt;, construccion para
+     * la que no existe ataque practico conocido; y es lo que fija la RFC 6238 por defecto,
+     * de modo que cambiarlo dejaria los codigos ilegibles para Google Authenticator, Authy
+     * y el resto de aplicaciones. Se silencia el aviso con esta justificacion en lugar de
+     * dejarlo abierto, para que nadie tenga que volver a razonarlo.
+     */
+    @SuppressWarnings(&quot;java:S4790&quot;)
+    private String calcular(byte[] clave, long intervalo) {
+        try {
+<span class="fc" id="L113">            Mac mac = Mac.getInstance(ALGORITMO_HMAC);</span>
+<span class="fc" id="L114">            mac.init(new SecretKeySpec(clave, ALGORITMO_HMAC));</span>
+<span class="fc" id="L115">            byte[] hash = mac.doFinal(ByteBuffer.allocate(Long.BYTES).putLong(intervalo).array());</span>
+
+            // Truncado dinamico: los cuatro bits bajos del ultimo byte dicen por donde
+            // empezar a leer. Que el punto de partida dependa del propio hash es lo que
+            // impide que siempre se usen los mismos bits.
+<span class="fc" id="L120">            int desplazamiento = hash[hash.length - 1] &amp; 0x0F;</span>
+<span class="fc" id="L121">            int binario = ((hash[desplazamiento] &amp; 0x7F) &lt;&lt; 24)</span>
+                    | ((hash[desplazamiento + 1] &amp; 0xFF) &lt;&lt; 16)
+                    | ((hash[desplazamiento + 2] &amp; 0xFF) &lt;&lt; 8)
+                    | (hash[desplazamiento + 3] &amp; 0xFF);
+
+<span class="fc" id="L126">            int modulo = (int) Math.pow(10, CodigoTotp.DIGITOS);</span>
+<span class="fc" id="L127">            return String.format(&quot;%0&quot; + CodigoTotp.DIGITOS + &quot;d&quot;, binario % modulo);</span>
+<span class="nc" id="L128">        } catch (GeneralSecurityException e) {</span>
+<span class="nc" id="L129">            throw new IllegalStateException(&quot;No se pudo calcular el codigo TOTP.&quot;, e);</span>
+        }
+    }
+
+    /**
+     * Base32 sin relleno, segun RFC 4648.
+     *
+     * &lt;p&gt;Se acumulan los bits de cinco en cinco y se van sacando de ocho en ocho. Los bits
+     * sobrantes del final se descartan: son relleno, no datos.
+     */
+    private static byte[] decodificarBase32(String texto) {
+<span class="fc" id="L140">        byte[] salida = new byte[texto.length() * 5 / 8];</span>
+<span class="fc" id="L141">        int acumulador = 0;</span>
+<span class="fc" id="L142">        int bits = 0;</span>
+<span class="fc" id="L143">        int escritos = 0;</span>
+
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        for (char caracter : texto.toCharArray()) {</span>
+<span class="fc" id="L146">            int valor = ALFABETO_BASE32.indexOf(caracter);</span>
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">            if (valor &lt; 0) {</span>
+<span class="nc" id="L148">                throw new IllegalStateException(&quot;El secreto TOTP no es Base32 valido.&quot;);</span>
+            }
+<span class="fc" id="L150">            acumulador = (acumulador &lt;&lt; 5) | valor;</span>
+<span class="fc" id="L151">            bits += 5;</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">            if (bits &gt;= 8) {</span>
+<span class="fc" id="L153">                bits -= 8;</span>
+<span class="fc" id="L154">                salida[escritos++] = (byte) (acumulador &gt;&gt; bits);</span>
+            }
+        }
+<span class="fc" id="L157">        return salida;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

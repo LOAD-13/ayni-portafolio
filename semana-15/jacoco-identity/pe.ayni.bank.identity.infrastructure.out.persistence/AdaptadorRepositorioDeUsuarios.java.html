@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdaptadorRepositorioDeUsuarios.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.persistence</a> &gt; <span class="el_source">AdaptadorRepositorioDeUsuarios.java</span></div><h1>AdaptadorRepositorioDeUsuarios.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.persistence;
+
+import java.time.Clock;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.stereotype.Repository;
+
+import pe.ayni.bank.identity.domain.model.CorreoElectronico;
+import pe.ayni.bank.identity.domain.model.Usuario;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeUsuariosPort;
+
+/** Implementa {@link RepositorioDeUsuariosPort} sobre JPA. */
+@Repository
+public class AdaptadorRepositorioDeUsuarios implements RepositorioDeUsuariosPort {
+
+    private final UsuarioJpaRepository repositorio;
+    private final Clock reloj;
+
+<span class="fc" id="L20">    AdaptadorRepositorioDeUsuarios(UsuarioJpaRepository repositorio, Clock reloj) {</span>
+<span class="fc" id="L21">        this.repositorio = repositorio;</span>
+<span class="fc" id="L22">        this.reloj = reloj;</span>
+<span class="fc" id="L23">    }</span>
+
+    @Override
+    public boolean existeCorreo(CorreoElectronico correo) {
+<span class="fc" id="L27">        return repositorio.existsByCorreo(correo.valor());</span>
+    }
+
+    @Override
+    public Optional&lt;Usuario&gt; buscarPorCorreo(CorreoElectronico correo) {
+<span class="fc" id="L32">        return repositorio.findByCorreo(correo.valor()).map(MapeadorDeUsuario::aDominio);</span>
+    }
+
+    @Override
+    public Optional&lt;Usuario&gt; buscarPorId(UUID id) {
+<span class="fc" id="L37">        return repositorio.findById(id).map(MapeadorDeUsuario::aDominio);</span>
+    }
+
+    @Override
+    public Usuario guardar(Usuario usuario) {
+<span class="fc" id="L42">        UsuarioEntity guardada =</span>
+<span class="fc" id="L43">                repositorio.save(MapeadorDeUsuario.aEntidad(usuario, reloj.instant()));</span>
+<span class="fc" id="L44">        return MapeadorDeUsuario.aDominio(guardada);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UsuarioController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.in.web</a> &gt; <span class="el_source">UsuarioController.java</span></div><h1>UsuarioController.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.in.web;
+
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeUsuariosPort;
+
+/**
+ * Datos minimos del titular para saludarle por su nombre.
+ *
+ * &lt;p&gt;&lt;strong&gt;Devuelve el nombre de pila y el correo enmascarado, y nada mas.&lt;/strong&gt; Ni
+ * apellidos, ni documento, ni celular. La pantalla final del onboarding necesita decir
+ * «Listo, Ana Lucia» y recordar a que direccion se envio la confirmacion; cualquier otro
+ * dato que viajara por aqui seria informacion personal expuesta sin que nadie la necesite.
+ *
+ * &lt;p&gt;Toma el titular de la ruta y no del token, igual que el endpoint de cuentas y con la
+ * misma cautela: la validacion del JWT vive en el gateway y llega con HU-07. Hasta entonces
+ * esto solo es aceptable porque el servicio no esta publicado fuera de la red interna.
+ */
+@RestController
+@RequestMapping(&quot;/api/v1/usuarios&quot;)
+public class UsuarioController {
+
+    private final RepositorioDeUsuariosPort usuarios;
+    private final RepositorioDeSolicitudesPort solicitudes;
+
+    public UsuarioController(RepositorioDeUsuariosPort usuarios,
+<span class="fc" id="L36">                             RepositorioDeSolicitudesPort solicitudes) {</span>
+<span class="fc" id="L37">        this.usuarios = usuarios;</span>
+<span class="fc" id="L38">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L39">    }</span>
+
+    @GetMapping(&quot;/{usuarioId}/resumen&quot;)
+    public ResumenDto resumen(@PathVariable UUID usuarioId) {
+<span class="fc" id="L43">        var usuario = usuarios.buscarPorId(usuarioId)</span>
+<span class="fc" id="L44">                .orElseThrow(UsuarioDesconocidoException::new);</span>
+
+<span class="fc" id="L46">        return new ResumenDto(</span>
+<span class="fc" id="L47">                solicitudes.nombreDePilaDe(usuarioId).orElse(null),</span>
+<span class="fc" id="L48">                usuario.correo().enmascarado(),</span>
+<span class="fc" id="L49">                usuario.estado().name(),</span>
+<span class="fc" id="L50">                solicitudes.solicitudVigenteDe(usuarioId).orElse(null),</span>
+<span class="fc" id="L51">                solicitudes.estadoDeLaUltimaSolicitudDe(usuarioId).orElse(null));</span>
+    }
+
+    @ExceptionHandler(UsuarioDesconocidoException.class)
+    public ProblemDetail alNoExistir() {
+<span class="fc" id="L56">        ProblemDetail problema = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);</span>
+<span class="fc" id="L57">        problema.setTitle(&quot;No encontramos ese usuario&quot;);</span>
+<span class="fc" id="L58">        return problema;</span>
+    }
+
+    /**
+     * @param nombreDePila nulo si la solicitud no llego a declarar identidad, que es el
+     *                     caso de los senuelos. La pantalla saluda sin nombre y ya esta.
+     * @param correo enmascarado: la pantalla solo tiene que recordar a donde se envio el
+     *               aviso, y para eso basta {@code a**@ejemplo.pe}
+     */
+    /** @param solicitudPendiente la apertura que aun se puede continuar, o nulo */
+    public record ResumenDto(String nombreDePila, String correo, String estado,
+                             UUID solicitudPendiente, String estadoSolicitud) {
+    }
+
+    static class UsuarioDesconocidoException extends RuntimeException {
+        UsuarioDesconocidoException() {
+<span class="fc" id="L74">            super(&quot;El usuario no existe.&quot;);</span>
+<span class="fc" id="L75">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RecuperacionController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.in.web</a> &gt; <span class="el_source">RecuperacionController.java</span></div><h1>RecuperacionController.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.in.web;
+
+import java.time.Duration;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import pe.ayni.bank.identity.domain.model.HuellaDeCliente;
+import pe.ayni.bank.identity.domain.port.in.RecuperarContrasenaUseCase;
+
+/** HU-21 · Recuperacion de la contrasena. Ver ADR-0030. */
+@RestController
+@RequestMapping(&quot;/api/v1/recuperacion&quot;)
+public class RecuperacionController {
+
+    /** El mismo texto para todos: la respuesta no dice si la cuenta existe (ADR-0008). */
+    static final String MENSAJE =
+            &quot;Si el correo corresponde a una cuenta de Ayni, te enviamos un enlace para cambiar tu contrasena.&quot;;
+
+    private final RecuperarContrasenaUseCase recuperar;
+    private final Duration duracionMinima;
+
+    public RecuperacionController(RecuperarContrasenaUseCase recuperar,
+<span class="fc" id="L33">                                  @Value(&quot;${ayni.recuperacion.duracion-minima:400ms}&quot;) Duration duracionMinima) {</span>
+<span class="fc" id="L34">        this.recuperar = recuperar;</span>
+<span class="fc" id="L35">        this.duracionMinima = duracionMinima;</span>
+<span class="fc" id="L36">    }</span>
+
+    /**
+     * Pide el enlace. Responde 202 con el mismo cuerpo exista o no la cuenta, y nunca antes
+     * de {@code duracionMinima}: buscar la cuenta, guardar el token y anotar la auditoria
+     * cuestan distinto en cada caso, y el relleno borra esa diferencia del cronometro.
+     */
+    @PostMapping
+    public ResponseEntity&lt;RespuestaDeRecuperacionDto&gt; solicitar(
+            @Valid @RequestBody SolicitudDeRecuperacionDto solicitud,
+            HttpServletRequest peticion,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String agente)
+            throws InterruptedException {
+
+<span class="fc" id="L50">        long inicio = System.nanoTime();</span>
+<span class="fc" id="L51">        recuperar.solicitar(solicitud.correo(), new HuellaDeCliente(ipDe(peticion), agente));</span>
+<span class="fc" id="L52">        esperarHastaLaDuracionMinima(inicio);</span>
+
+<span class="fc" id="L54">        return ResponseEntity.status(HttpStatus.ACCEPTED).body(new RespuestaDeRecuperacionDto(MENSAJE));</span>
+    }
+
+    /** 204 si el enlace sirve; 410 si no (lo traduce {@link ManejadorDeErrores}). */
+    @PostMapping(&quot;/validacion&quot;)
+    public ResponseEntity&lt;Void&gt; validar(@Valid @RequestBody EnlaceDeRecuperacionDto enlace) {
+<span class="fc" id="L60">        recuperar.validar(enlace.token());</span>
+<span class="fc" id="L61">        return ResponseEntity.noContent().build();</span>
+    }
+
+    /** Fija la contrasena nueva. 204; 400 si incumple la politica; 410 si el enlace no sirve. */
+    @PostMapping(&quot;/confirmacion&quot;)
+    public ResponseEntity&lt;Void&gt; restablecer(
+            @Valid @RequestBody RestablecimientoDeContrasenaDto cuerpo,
+            HttpServletRequest peticion,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String agente) {
+
+<span class="fc" id="L71">        recuperar.restablecer(cuerpo.token(), cuerpo.contrasenaNueva(),</span>
+<span class="fc" id="L72">                new HuellaDeCliente(ipDe(peticion), agente));</span>
+<span class="fc" id="L73">        return ResponseEntity.noContent().build();</span>
+    }
+
+    private void esperarHastaLaDuracionMinima(long inicio) throws InterruptedException {
+<span class="fc" id="L77">        long restante = duracionMinima.toNanos() - (System.nanoTime() - inicio);</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        if (restante &gt; 0) {</span>
+<span class="fc" id="L79">            Thread.sleep(Duration.ofNanos(restante));</span>
+        }
+<span class="fc" id="L81">    }</span>
+
+    private static String ipDe(HttpServletRequest peticion) {
+<span class="fc" id="L84">        String reenviada = peticion.getHeader(&quot;X-Forwarded-For&quot;);</span>
+<span class="pc bpc" id="L85" title="1 of 4 branches missed.">        if (reenviada != null &amp;&amp; !reenviada.isBlank()) {</span>
+<span class="fc" id="L86">            return reenviada.split(&quot;,&quot;)[0].trim();</span>
+        }
+<span class="fc" id="L88">        return peticion.getRemoteAddr();</span>
+    }
+
+    /** Cuerpo de la respuesta 202, identico para todos. */
+    public record RespuestaDeRecuperacionDto(String mensaje) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

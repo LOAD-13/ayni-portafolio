@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CredencialesInvalidasException.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">CredencialesInvalidasException.java</span></div><h1>CredencialesInvalidasException.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+/**
+ * Correo o contrasena incorrectos.
+ *
+ * &lt;p&gt;&lt;strong&gt;El mensaje es deliberadamente ambiguo y no debe precisarse nunca.&lt;/strong&gt;
+ * Distinguir «ese correo no existe» de «esa contrasena no es» convierte el formulario de
+ * ingreso en un comprobador de cuentas: quien tenga una lista de correos averigua cuales
+ * son clientes de Ayni sin necesidad de adivinar ni una contrasena. Es el mismo criterio
+ * que sostiene ADR-0008 en el registro.
+ */
+public class CredencialesInvalidasException extends RuntimeException {
+
+    public static final String MENSAJE_NEUTRO =
+            &quot;El correo o la contrasena no son correctos.&quot;;
+
+    public CredencialesInvalidasException() {
+<span class="fc" id="L18">        super(MENSAJE_NEUTRO);</span>
+<span class="fc" id="L19">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

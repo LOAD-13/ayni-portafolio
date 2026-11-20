@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AprobacionController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.in.web</a> &gt; <span class="el_source">AprobacionController.java</span></div><h1>AprobacionController.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.in.web;
+
+import java.util.UUID;
+
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import pe.ayni.bank.identity.domain.model.SolicitudNoAprobableException;
+import pe.ayni.bank.identity.domain.port.in.AprobarSolicitudUseCase;
+
+/**
+ * Aprueba una solicitud de onboarding a mano.
+ *
+ * &lt;p&gt;&lt;strong&gt;{@code @Profile(&quot;dev&quot;)}, y esa anotacion es lo mas importante de esta
+ * clase.&lt;/strong&gt; En Sprint 1 no hay OCR, asi que nada puede aprobar una solicitud, y sin
+ * aprobacion no se puede demostrar que la cadena completa —registro, evento, apertura de
+ * cuenta— funciona. Este endpoint ocupa ese hueco durante un sprint.
+ *
+ * &lt;p&gt;Publicado en staging o produccion seria un agujero de los grandes: cualquiera podria
+ * saltarse la verificacion de identidad entera. El perfil garantiza que el bean no llegue
+ * siquiera a crearse fuera de desarrollo. En Sprint 2 lo sustituye el resultado del KYC y
+ * esta clase se borra.
+ */
+@Profile(&quot;dev&quot;)
+@RestController
+@RequestMapping(&quot;/api/v1/dev/solicitudes&quot;)
+public class AprobacionController {
+
+    private final AprobarSolicitudUseCase aprobarSolicitud;
+
+<span class="nc" id="L38">    public AprobacionController(AprobarSolicitudUseCase aprobarSolicitud) {</span>
+<span class="nc" id="L39">        this.aprobarSolicitud = aprobarSolicitud;</span>
+<span class="nc" id="L40">    }</span>
+
+    @PostMapping(&quot;/{solicitudId}/aprobar&quot;)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void aprobar(@PathVariable UUID solicitudId) {
+<span class="nc" id="L45">        aprobarSolicitud.aprobar(solicitudId);</span>
+<span class="nc" id="L46">    }</span>
+
+    @ExceptionHandler(SolicitudNoAprobableException.class)
+    public ProblemDetail alNoPoderAprobar(
+            SolicitudNoAprobableException excepcion) {
+<span class="nc" id="L51">        ProblemDetail problema = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);</span>
+<span class="nc" id="L52">        problema.setTitle(&quot;La solicitud no se puede aprobar&quot;);</span>
+<span class="nc" id="L53">        problema.setDetail(excepcion.getMessage());</span>
+<span class="nc" id="L54">        return problema;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

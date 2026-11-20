@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ManejadorDeErrores.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.in.web</a> &gt; <span class="el_source">ManejadorDeErrores.java</span></div><h1>ManejadorDeErrores.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.in.web;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+
+import pe.ayni.bank.identity.domain.model.CapturasIncompletasException;
+import pe.ayni.bank.identity.domain.model.CodigoDeConfirmacionIncorrectoException;
+import pe.ayni.bank.identity.domain.model.CodigoDesafioInvalidoException;
+import pe.ayni.bank.identity.domain.model.ConfirmacionNoDisponibleException;
+import pe.ayni.bank.identity.domain.model.ConsentimientoNoOtorgadoException;
+import pe.ayni.bank.identity.domain.model.ContrasenaInvalidaException;
+import pe.ayni.bank.identity.domain.model.CredencialesInvalidasException;
+import pe.ayni.bank.identity.domain.model.CuentaBloqueadaException;
+import pe.ayni.bank.identity.domain.model.CuentaInhabilitadaException;
+import pe.ayni.bank.identity.domain.model.DesafioExpiradoException;
+import pe.ayni.bank.identity.domain.model.DocumentoNoSubidoException;
+import pe.ayni.bank.identity.domain.model.EnlaceDeRecuperacionInvalidoException;
+import pe.ayni.bank.identity.domain.model.MaximoIntentosDesafioExcedidoException;
+import pe.ayni.bank.identity.domain.model.ReutilizacionDeRefreshTokenException;
+import pe.ayni.bank.identity.domain.model.SegundoFactorInvalidoException;
+import pe.ayni.bank.identity.domain.model.SegundoFactorNoVerificadoException;
+import pe.ayni.bank.identity.domain.model.SesionExpiradaException;
+import pe.ayni.bank.identity.domain.model.SinSegundoFactorException;
+
+/**
+ * Traduce las excepciones a {@code application/problem+json}, segun RFC 7807.
+ *
+ * &lt;p&gt;Un formato de error propio por servicio obliga a cada cliente a aprender uno
+ * distinto. RFC 7807 es el que Spring ya construye con {@link ProblemDetail}, y el que el
+ * contrato OpenAPI declara.
+ *
+ * &lt;p&gt;&lt;strong&gt;Ningun mensaje de error de este fichero revela si un correo esta
+ * registrado.&lt;/strong&gt; Ese caso no llega hasta aqui: el servicio responde 202 tambien
+ * cuando la cuenta existe. Lo que se detalla son incumplimientos de formato y de politica,
+ * que la persona necesita saber para corregir y que no informan de nada ajeno.
+ */
+@RestControllerAdvice
+<span class="fc" id="L51">public class ManejadorDeErrores {</span>
+
+<span class="fc" id="L53">    private static final Logger log = LoggerFactory.getLogger(ManejadorDeErrores.class);</span>
+
+    private static final String BASE_DE_TIPOS = &quot;https://ayni.pe/problemas/&quot;;
+
+    /** Errores de las anotaciones de validacion sobre el DTO. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ProblemDetail alFallarLaValidacion(MethodArgumentNotValidException excepcion,
+                                              WebRequest peticion) {
+<span class="fc" id="L61">        List&lt;ErrorDeCampo&gt; errores = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L62">        excepcion.getBindingResult().getFieldErrors().forEach(error -&gt;</span>
+<span class="fc" id="L63">                errores.add(new ErrorDeCampo(error.getField(), error.getDefaultMessage())));</span>
+        // Orden estable: sin el, dos peticiones identicas devuelven los mismos errores en
+        // distinto orden y cualquier prueba que compare la respuesta entera falla a ratos.
+<span class="fc" id="L66">        errores.sort(Comparator.comparing(ErrorDeCampo::campo));</span>
+
+<span class="fc" id="L68">        return problema(HttpStatus.BAD_REQUEST, &quot;validacion&quot;,</span>
+                &quot;Los datos enviados no son validos&quot;, null, errores, peticion);
+    }
+
+    /** Escenario 3: la contrasena no cumple la politica. */
+    @ExceptionHandler(ContrasenaInvalidaException.class)
+    public ProblemDetail alIncumplirLaPolitica(ContrasenaInvalidaException excepcion,
+                                               WebRequest peticion) {
+<span class="fc" id="L76">        List&lt;ErrorDeCampo&gt; errores = excepcion.incumplidos().stream()</span>
+<span class="fc" id="L77">                .map(requisito -&gt; new ErrorDeCampo(&quot;contrasena&quot;, requisito.mensaje()))</span>
+<span class="fc" id="L78">                .toList();</span>
+
+<span class="fc" id="L80">        return problema(HttpStatus.BAD_REQUEST, &quot;politica-de-contrasena&quot;,</span>
+                &quot;La contrasena no cumple la politica&quot;, null, errores, peticion);
+    }
+
+    /** Escenario 4: no se aceptaron los terminos. */
+    @ExceptionHandler(ConsentimientoNoOtorgadoException.class)
+    public ProblemDetail alFaltarElConsentimiento(ConsentimientoNoOtorgadoException excepcion,
+                                                  WebRequest peticion) {
+<span class="fc" id="L88">        return problema(HttpStatus.BAD_REQUEST, &quot;consentimiento-obligatorio&quot;,</span>
+<span class="fc" id="L89">                &quot;Falta el consentimiento&quot;, excepcion.getMessage(),</span>
+<span class="fc" id="L90">                List.of(new ErrorDeCampo(&quot;aceptaTerminos&quot;, excepcion.getMessage())), peticion);</span>
+    }
+
+    /**
+     * HU-04, escenarios 2 y 3: correo desconocido, contrasena incorrecta o codigo invalido.
+     *
+     * &lt;p&gt;Los tres comparten manejador &lt;strong&gt;a proposito&lt;/strong&gt;. Si el correo inexistente
+     * devolviera un tipo de problema distinto del de la contrasena incorrecta, el formulario
+     * de ingreso se convertiria en un comprobador de cuentas: bastaria comparar respuestas
+     * para saber quien es cliente de Ayni. El unico que se distingue es el segundo factor,
+     * y solo porque para llegar ahi ya hubo que acertar la contrasena.
+     */
+    @ExceptionHandler(CredencialesInvalidasException.class)
+    public ProblemDetail alFallarLasCredenciales(CredencialesInvalidasException excepcion,
+                                                 WebRequest peticion) {
+<span class="fc" id="L105">        return problema(HttpStatus.UNAUTHORIZED, &quot;credenciales-invalidas&quot;,</span>
+<span class="fc" id="L106">                &quot;No pudimos verificar tus datos&quot;, excepcion.getMessage(),</span>
+<span class="fc" id="L107">                List.of(), peticion);</span>
+    }
+
+    @ExceptionHandler(SegundoFactorInvalidoException.class)
+    public ProblemDetail alFallarElSegundoFactor(SegundoFactorInvalidoException excepcion,
+                                                 WebRequest peticion) {
+<span class="fc" id="L113">        return problema(HttpStatus.UNAUTHORIZED, &quot;segundo-factor-invalido&quot;,</span>
+<span class="fc" id="L114">                &quot;El codigo no es valido&quot;, excepcion.getMessage(),</span>
+<span class="fc" id="L115">                List.of(new ErrorDeCampo(&quot;codigo&quot;, excepcion.getMessage())), peticion);</span>
+    }
+
+    @ExceptionHandler(CodigoDesafioInvalidoException.class)
+    public ProblemDetail alIngresarCodigoDesafioInvalido(CodigoDesafioInvalidoException excepcion,
+                                                        WebRequest peticion) {
+<span class="fc" id="L121">        return problema(HttpStatus.BAD_REQUEST, &quot;codigo-desafio-invalido&quot;,</span>
+<span class="fc" id="L122">                &quot;El codigo ingresado es incorrecto&quot;, excepcion.getMessage(),</span>
+<span class="fc" id="L123">                List.of(new ErrorDeCampo(&quot;codigo&quot;, excepcion.getMessage())), peticion);</span>
+    }
+
+    @ExceptionHandler(DesafioExpiradoException.class)
+    public ProblemDetail alExpirarDesafio(DesafioExpiradoException excepcion,
+                                          WebRequest peticion) {
+<span class="fc" id="L129">        return problema(HttpStatus.BAD_REQUEST, &quot;desafio-expirado&quot;,</span>
+<span class="fc" id="L130">                &quot;El codigo ha expirado&quot;, excepcion.getMessage(),</span>
+<span class="fc" id="L131">                List.of(), peticion);</span>
+    }
+
+    @ExceptionHandler(MaximoIntentosDesafioExcedidoException.class)
+    public ProblemDetail alExcederMaximoIntentosDesafio(MaximoIntentosDesafioExcedidoException excepcion,
+                                                        WebRequest peticion) {
+<span class="fc" id="L137">        return problema(HttpStatus.BAD_REQUEST, &quot;maximo-intentos-excedido&quot;,</span>
+<span class="fc" id="L138">                &quot;Se ha superado el maximo de intentos&quot;, excepcion.getMessage(),</span>
+<span class="fc" id="L139">                List.of(), peticion);</span>
+    }
+
+    /**
+     * Escenario 3: el ingreso esta pausado.
+     *
+     * &lt;p&gt;423 y no 429: no es que se hayan hecho demasiadas peticiones, es que este recurso
+     * concreto esta bloqueado. La espera restante va como extension del problema porque la
+     * pantalla aprobada muestra una cuenta atras.
+     */
+    @ExceptionHandler(CuentaBloqueadaException.class)
+    public ProblemDetail alEstarBloqueado(CuentaBloqueadaException excepcion,
+                                          WebRequest peticion) {
+<span class="fc" id="L152">        ProblemDetail detalle = problema(HttpStatus.LOCKED, &quot;ingreso-pausado&quot;,</span>
+<span class="fc" id="L153">                &quot;Ingreso pausado por seguridad&quot;, excepcion.getMessage(),</span>
+<span class="fc" id="L154">                List.of(), peticion);</span>
+<span class="fc" id="L155">        detalle.setProperty(&quot;esperaSegundos&quot;, excepcion.esperaRestante().toSeconds());</span>
+<span class="fc" id="L156">        return detalle;</span>
+    }
+
+    /**
+     * La cuenta esta inhabilitada por decision de seguridad o de soporte.
+     *
+     * &lt;p&gt;403 y no 423: no es una pausa que se levante sola, es una negativa mientras alguien
+     * no intervenga. Por eso el mensaje dirige a soporte y no invita a reintentar.
+     */
+    @ExceptionHandler(CuentaInhabilitadaException.class)
+    public ProblemDetail alEstarInhabilitada(CuentaInhabilitadaException excepcion,
+                                             WebRequest peticion) {
+<span class="fc" id="L168">        return problema(HttpStatus.FORBIDDEN, &quot;cuenta-inhabilitada&quot;,</span>
+<span class="fc" id="L169">                &quot;Tu cuenta esta inhabilitada&quot;, excepcion.getMessage(), List.of(), peticion);</span>
+    }
+
+    /**
+     * Escenario 4 y sesion caducada. Comparten respuesta porque el cliente hace lo mismo en
+     * los dos casos —mandar al usuario a iniciar sesion— y porque decirle a quien reutilizo
+     * un token que se le detecto solo le informa de que ya no vale la pena insistir con ese.
+     * Al titular si se le avisa, por correo.
+     */
+    @ExceptionHandler({SesionExpiradaException.class,
+                       ReutilizacionDeRefreshTokenException.class})
+    public ProblemDetail alCaducarLaSesion(RuntimeException excepcion, WebRequest peticion) {
+<span class="fc" id="L181">        return problema(HttpStatus.UNAUTHORIZED, &quot;sesion-expirada&quot;,</span>
+                &quot;Tu sesion ya no es valida&quot;,
+<span class="fc" id="L183">                &quot;Vuelve a iniciar sesion para continuar.&quot;, List.of(), peticion);</span>
+    }
+
+    /** HU-02: la clave no es una foto subida de ese lado para esa solicitud. */
+    @ExceptionHandler(DocumentoNoSubidoException.class)
+    public ProblemDetail alNoEncontrarElDocumento(DocumentoNoSubidoException excepcion, WebRequest peticion) {
+<span class="nc" id="L189">        return problema(HttpStatus.BAD_REQUEST, &quot;documento-no-subido&quot;,</span>
+<span class="nc" id="L190">                &quot;No encontramos la foto&quot;, excepcion.getMessage(), List.of(), peticion);</span>
+    }
+
+    /** HU-02: se pidio leer o confirmar antes de tener lo que ese paso necesita. */
+    @ExceptionHandler(CapturasIncompletasException.class)
+    public ProblemDetail alFaltarUnPasoAnterior(CapturasIncompletasException excepcion, WebRequest peticion) {
+<span class="nc" id="L196">        return problema(HttpStatus.CONFLICT, &quot;capturas-incompletas&quot;,</span>
+<span class="nc" id="L197">                &quot;Falta un paso anterior&quot;, excepcion.getMessage(), List.of(), peticion);</span>
+    }
+
+    /**
+     * HU-21: el enlace de recuperacion no sirve. 410 porque el recurso existio o pudo
+     * existir y ya no esta disponible; el mismo mensaje para caducado, usado o inventado.
+     */
+    @ExceptionHandler(EnlaceDeRecuperacionInvalidoException.class)
+    public ProblemDetail alNoServirElEnlace(EnlaceDeRecuperacionInvalidoException excepcion,
+                                           WebRequest peticion) {
+<span class="fc" id="L207">        return problema(HttpStatus.GONE, &quot;enlace-de-recuperacion-invalido&quot;,</span>
+<span class="fc" id="L208">                &quot;El enlace ya no es valido&quot;, excepcion.getMessage(), List.of(), peticion);</span>
+    }
+
+    /** HU-07: la confirmacion no existe, caduco, se uso o agoto sus intentos. */
+    @ExceptionHandler(ConfirmacionNoDisponibleException.class)
+    public ProblemDetail alNoEstarDisponibleLaConfirmacion(ConfirmacionNoDisponibleException excepcion,
+                                                          WebRequest peticion) {
+<span class="fc" id="L215">        return problema(HttpStatus.GONE, &quot;confirmacion-no-disponible&quot;,</span>
+<span class="fc" id="L216">                &quot;Vuelve a confirmar la operacion&quot;, excepcion.getMessage(), List.of(), peticion);</span>
+    }
+
+    /** HU-07: codigo incorrecto. 422 y no 401: la sesion es valida, lo que falla es el codigo. */
+    @ExceptionHandler(CodigoDeConfirmacionIncorrectoException.class)
+    public ProblemDetail alFallarElCodigoDeConfirmacion(CodigoDeConfirmacionIncorrectoException excepcion,
+                                                       WebRequest peticion) {
+<span class="fc" id="L223">        ProblemDetail detalle = problema(HttpStatus.UNPROCESSABLE_ENTITY, &quot;codigo-de-confirmacion-incorrecto&quot;,</span>
+<span class="fc" id="L224">                &quot;El codigo no es correcto&quot;, excepcion.getMessage(), List.of(), peticion);</span>
+<span class="fc" id="L225">        detalle.setProperty(&quot;intentosRestantes&quot;, excepcion.intentosRestantes());</span>
+<span class="fc" id="L226">        return detalle;</span>
+    }
+
+    /** HU-07: el titular no tiene un segundo factor activo. */
+    @ExceptionHandler(SinSegundoFactorException.class)
+    public ProblemDetail alNoTenerSegundoFactor(SinSegundoFactorException excepcion, WebRequest peticion) {
+<span class="fc" id="L232">        return problema(HttpStatus.CONFLICT, &quot;sin-segundo-factor&quot;,</span>
+<span class="fc" id="L233">                &quot;Activa tu segundo factor&quot;, excepcion.getMessage(), List.of(), peticion);</span>
+    }
+
+    /** HU-22 (AYNI-130): no se puede avanzar al KYC sin verificar antes el segundo factor. */
+    @ExceptionHandler(SegundoFactorNoVerificadoException.class)
+    public ProblemDetail alNoHaberVerificadoSegundoFactor(SegundoFactorNoVerificadoException excepcion,
+                                                          WebRequest peticion) {
+<span class="fc" id="L240">        return problema(HttpStatus.CONFLICT, &quot;segundo-factor-no-verificado&quot;,</span>
+<span class="fc" id="L241">                &quot;Verifica tu segundo factor&quot;, excepcion.getMessage(), List.of(), peticion);</span>
+    }
+
+    /** Sin la cabecera de usuario la peticion no paso por el gateway: 401. */
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ProblemDetail alFaltarCabecera(MissingRequestHeaderException excepcion, WebRequest peticion) {
+<span class="fc" id="L247">        boolean esIdentidad = &quot;X-Ayni-Usuario&quot;.equals(excepcion.getHeaderName());</span>
+<span class="pc bpc" id="L248" title="1 of 2 branches missed.">        return problema(esIdentidad ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_REQUEST,</span>
+<span class="pc bpc" id="L249" title="1 of 2 branches missed.">                esIdentidad ? &quot;sesion-requerida&quot; : &quot;validacion&quot;,</span>
+<span class="pc bpc" id="L250" title="1 of 2 branches missed.">                esIdentidad ? &quot;Sesion requerida&quot; : &quot;Peticion incompleta&quot;,</span>
+<span class="pc bpc" id="L251" title="1 of 2 branches missed.">                esIdentidad ? &quot;Inicia sesion para continuar.&quot; : &quot;Falta la cabecera &quot; + excepcion.getHeaderName() + &quot;.&quot;,</span>
+<span class="fc" id="L252">                List.of(), peticion);</span>
+    }
+
+    /** Objetos de valor del dominio que rechazan su entrada. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ProblemDetail alRecibirUnValorInvalido(IllegalArgumentException excepcion,
+                                                  WebRequest peticion) {
+<span class="fc" id="L259">        return problema(HttpStatus.BAD_REQUEST, &quot;validacion&quot;,</span>
+<span class="fc" id="L260">                &quot;Los datos enviados no son validos&quot;, excepcion.getMessage(), List.of(), peticion);</span>
+    }
+
+    /**
+     * Un cuerpo que no se puede leer: JSON mal formado o un valor que no existe en una lista
+     * cerrada (un motivo de rechazo inventado, por ejemplo). Es un error de quien llama, 400,
+     * y no un fallo del servidor. El detalle no repite el mensaje de Jackson, que describe
+     * las clases internas.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail alNoPoderLeerElCuerpo(HttpMessageNotReadableException excepcion, WebRequest peticion) {
+<span class="fc" id="L271">        return problema(HttpStatus.BAD_REQUEST, &quot;validacion&quot;,</span>
+                &quot;Los datos enviados no son validos&quot;,
+<span class="fc" id="L273">                &quot;El cuerpo de la peticion no tiene el formato esperado.&quot;, List.of(), peticion);</span>
+    }
+
+    /**
+     * Cualquier fallo no previsto.
+     *
+     * &lt;p&gt;El detalle que se devuelve es deliberadamente vago. Un mensaje de excepcion real
+     * filtra nombres de tablas, versiones de bibliotecas y rutas del servidor, que es
+     * material de reconocimiento gratuito para un atacante. La causa completa va al log,
+     * que es donde el equipo puede leerla.
+     */
+    @ExceptionHandler(Exception.class)
+    public ProblemDetail alFallarInesperadamente(Exception excepcion, WebRequest peticion) {
+<span class="fc" id="L286">        log.error(&quot;Fallo no controlado atendiendo la peticion&quot;, excepcion);</span>
+
+<span class="fc" id="L288">        return problema(HttpStatus.INTERNAL_SERVER_ERROR, &quot;error-interno&quot;,</span>
+                &quot;No pudimos completar la operacion&quot;,
+                &quot;Vuelve a intentarlo en unos minutos. Si el problema persiste, escribenos.&quot;,
+<span class="fc" id="L291">                List.of(), peticion);</span>
+    }
+
+    private ProblemDetail problema(HttpStatus estado, String tipo, String titulo,
+                                   String detalle, List&lt;ErrorDeCampo&gt; errores,
+                                   WebRequest peticion) {
+<span class="fc" id="L297">        ProblemDetail problema = ProblemDetail.forStatus(estado);</span>
+<span class="fc" id="L298">        problema.setType(URI.create(BASE_DE_TIPOS + tipo));</span>
+<span class="fc" id="L299">        problema.setTitle(titulo);</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">        if (detalle != null) {</span>
+<span class="fc" id="L301">            problema.setDetail(detalle);</span>
+        }
+<span class="fc bfc" id="L303" title="All 2 branches covered.">        if (!errores.isEmpty()) {</span>
+<span class="fc" id="L304">            problema.setProperty(&quot;errores&quot;, errores);</span>
+        }
+<span class="fc" id="L306">        problema.setInstance(URI.create(rutaDe(peticion)));</span>
+<span class="fc" id="L307">        return problema;</span>
+    }
+
+    private String rutaDe(WebRequest peticion) {
+<span class="fc" id="L311">        String descripcion = peticion.getDescription(false);</span>
+<span class="pc bpc" id="L312" title="1 of 2 branches missed.">        return descripcion.startsWith(&quot;uri=&quot;) ? descripcion.substring(4) : descripcion;</span>
+    }
+
+    /** Un campo del formulario y por que no es valido. */
+<span class="fc" id="L316">    public record ErrorDeCampo(String campo, String mensaje) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

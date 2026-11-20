@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>VerificarDesafioCodigoService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">VerificarDesafioCodigoService.java</span></div><h1>VerificarDesafioCodigoService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.CodigoDesafioInvalidoException;
+import pe.ayni.bank.identity.domain.model.DesafioExpiradoException;
+import pe.ayni.bank.identity.domain.model.DesafioPorCodigo;
+import pe.ayni.bank.identity.domain.model.MaximoIntentosDesafioExcedidoException;
+import pe.ayni.bank.identity.domain.port.in.VerificarDesafioCodigoUseCase;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeDesafioPorCodigoPort;
+
+/**
+ * Caso de uso de aplicación para verificar un código OTP con límite de 3 intentos (HU-22 / AYNI-128).
+ */
+@Service
+public class VerificarDesafioCodigoService implements VerificarDesafioCodigoUseCase {
+
+    private final RepositorioDeDesafioPorCodigoPort repositorioDesafio;
+    private final Clock reloj;
+
+    public VerificarDesafioCodigoService(RepositorioDeDesafioPorCodigoPort repositorioDesafio) {
+<span class="fc" id="L30">        this(repositorioDesafio, Clock.systemUTC());</span>
+<span class="fc" id="L31">    }</span>
+
+    @Autowired
+<span class="fc" id="L34">    public VerificarDesafioCodigoService(RepositorioDeDesafioPorCodigoPort repositorioDesafio, Clock reloj) {</span>
+<span class="fc" id="L35">        this.repositorioDesafio = repositorioDesafio;</span>
+<span class="fc" id="L36">        this.reloj = reloj;</span>
+<span class="fc" id="L37">    }</span>
+
+    /** El intento fallido se guarda aunque despues se lance la excepcion: si no, el codigo admite intentos ilimitados. */
+    @Override
+    @Transactional(noRollbackFor = {CodigoDesafioInvalidoException.class,
+            MaximoIntentosDesafioExcedidoException.class})
+    public boolean verificar(UUID desafioId, String codigoIngresado) {
+<span class="fc" id="L44">        DesafioPorCodigo desafio = repositorioDesafio.buscarPorId(desafioId)</span>
+<span class="fc" id="L45">                .orElseThrow(CodigoDesafioInvalidoException::new);</span>
+
+<span class="fc" id="L47">        Instant ahora = reloj.instant();</span>
+
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (desafio.estaVerificado()) {</span>
+<span class="fc" id="L50">            throw new CodigoDesafioInvalidoException();</span>
+        }
+
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (desafio.estaExpirado(ahora)) {</span>
+<span class="fc" id="L54">            throw new DesafioExpiradoException();</span>
+        }
+
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (desafio.alcanzoMaximoIntentos()) {</span>
+<span class="fc" id="L58">            throw new MaximoIntentosDesafioExcedidoException();</span>
+        }
+
+<span class="fc" id="L61">        String hashIngresado = GenerarDesafioCodigoService.calcularHashSha256(desafio.usuarioId(), codigoIngresado);</span>
+
+<span class="fc" id="L63">        boolean esValido = MessageDigest.isEqual(</span>
+<span class="fc" id="L64">                hashIngresado.getBytes(StandardCharsets.UTF_8),</span>
+<span class="fc" id="L65">                desafio.hashCodigo().getBytes(StandardCharsets.UTF_8));</span>
+
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (!esValido) {</span>
+<span class="fc" id="L68">            DesafioPorCodigo actualizado = desafio.registrarIntentoFallido();</span>
+<span class="fc" id="L69">            repositorioDesafio.guardar(actualizado);</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">            if (actualizado.alcanzoMaximoIntentos()) {</span>
+<span class="fc" id="L71">                throw new MaximoIntentosDesafioExcedidoException();</span>
+            }
+<span class="fc" id="L73">            throw new CodigoDesafioInvalidoException();</span>
+        }
+
+<span class="fc" id="L76">        DesafioPorCodigo verificado = desafio.marcarVerificado(ahora);</span>
+<span class="fc" id="L77">        repositorioDesafio.guardar(verificado);</span>
+<span class="fc" id="L78">        return true;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

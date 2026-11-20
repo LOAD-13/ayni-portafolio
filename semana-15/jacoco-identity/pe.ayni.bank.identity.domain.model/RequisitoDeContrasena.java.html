@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequisitoDeContrasena.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">RequisitoDeContrasena.java</span></div><h1>RequisitoDeContrasena.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+/**
+ * Requisitos que toda contrasena debe cumplir, cada uno con el mensaje que se le muestra
+ * a la persona cuando lo incumple.
+ *
+ * &lt;p&gt;Son un enumerado y no cadenas sueltas porque el escenario 3 de HU-01 exige indicar
+ * &lt;em&gt;que requisito concreto&lt;/em&gt; falla. Con una excepcion generica —«la contrasena no es
+ * valida»— el usuario prueba a ciegas hasta que acierta o abandona.
+ *
+ * &lt;p&gt;Decir cual es el requisito no ayuda a un atacante: la politica esta publicada en la
+ * propia pantalla de registro antes de que nadie escriba nada. Lo que si seria un fallo es
+ * revelar informacion sobre la contrasena &lt;em&gt;ya existente&lt;/em&gt; de otra persona, y eso no
+ * ocurre aqui.
+ */
+<span class="fc" id="L16">public enum RequisitoDeContrasena {</span>
+
+<span class="fc" id="L18">    LONGITUD_MINIMA(&quot;La contrasena debe tener al menos 12 caracteres.&quot;),</span>
+<span class="fc" id="L19">    MAYUSCULA(&quot;La contrasena debe incluir al menos una letra mayuscula.&quot;),</span>
+<span class="fc" id="L20">    MINUSCULA(&quot;La contrasena debe incluir al menos una letra minuscula.&quot;),</span>
+<span class="fc" id="L21">    DIGITO(&quot;La contrasena debe incluir al menos un digito.&quot;),</span>
+<span class="fc" id="L22">    SIMBOLO(&quot;La contrasena debe incluir al menos un simbolo.&quot;);</span>
+
+    private final String mensaje;
+
+<span class="fc" id="L26">    RequisitoDeContrasena(String mensaje) {</span>
+<span class="fc" id="L27">        this.mensaje = mensaje;</span>
+<span class="fc" id="L28">    }</span>
+
+    public String mensaje() {
+<span class="fc" id="L31">        return mensaje;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

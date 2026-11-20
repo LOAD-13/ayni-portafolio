@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GenerarUrlDeSubidaService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">GenerarUrlDeSubidaService.java</span></div><h1>GenerarUrlDeSubidaService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import pe.ayni.bank.identity.domain.model.SolicitudNoExisteException;
+import pe.ayni.bank.identity.domain.model.TipoDeDocumentoKyc;
+import pe.ayni.bank.identity.domain.model.UrlDeSubida;
+import pe.ayni.bank.identity.domain.port.in.GenerarUrlDeSubidaUseCase;
+import pe.ayni.bank.identity.domain.port.out.AlmacenDeDocumentosPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeMetodoSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+
+/**
+ * Genera la URL pre-firmada con la que el navegador sube un documento KYC
+ * directamente a MinIO, sin que la imagen atraviese este servicio (ver
+ * diseno-base.md §3.4-3.5 y §4.1).
+ */
+@Service
+public class GenerarUrlDeSubidaService implements GenerarUrlDeSubidaUseCase {
+
+<span class="fc" id="L28">    private static final Set&lt;String&gt; EXTENSIONES_PERMITIDAS = Set.of(&quot;jpg&quot;, &quot;jpeg&quot;, &quot;png&quot;, &quot;webp&quot;);</span>
+<span class="fc" id="L29">    private static final Pattern PATRON_CARACTERES_INVALIDOS = Pattern.compile(&quot;[^a-z0-9]&quot;);</span>
+
+    private final RepositorioDeSolicitudesPort solicitudes;
+    private final AlmacenDeDocumentosPort almacen;
+    private final RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor;
+    private final RepositorioDeSegundoFactorPort segundosFactores;
+
+    public GenerarUrlDeSubidaService(RepositorioDeSolicitudesPort solicitudes,
+                                     AlmacenDeDocumentosPort almacen) {
+<span class="fc" id="L38">        this(solicitudes, almacen, null, null);</span>
+<span class="fc" id="L39">    }</span>
+
+    @Autowired
+    public GenerarUrlDeSubidaService(RepositorioDeSolicitudesPort solicitudes,
+                                     AlmacenDeDocumentosPort almacen,
+                                     @Autowired(required = false) RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor,
+<span class="fc" id="L45">                                     @Autowired(required = false) RepositorioDeSegundoFactorPort segundosFactores) {</span>
+<span class="fc" id="L46">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L47">        this.almacen = almacen;</span>
+<span class="fc" id="L48">        this.metodosSegundoFactor = metodosSegundoFactor;</span>
+<span class="fc" id="L49">        this.segundosFactores = segundosFactores;</span>
+<span class="fc" id="L50">    }</span>
+
+    @Override
+    public UrlDeSubida generar(UUID solicitudId, TipoDeDocumentoKyc tipoDocumento, String extension) {
+<span class="fc" id="L54">        UUID titularId = solicitudes.titularDe(solicitudId)</span>
+<span class="fc" id="L55">                .orElseThrow(() -&gt; new SolicitudNoExisteException(</span>
+                        &quot;La solicitud no existe o es un senuelo sin titular.&quot;));
+<span class="fc" id="L57">        GuardiaDeSegundoFactorEnKyc.exigirVerificado(titularId, metodosSegundoFactor, segundosFactores);</span>
+
+<span class="fc" id="L59">        String extensionLimpia = sanitizarExtension(extension);</span>
+
+<span class="fc" id="L61">        String claveDeObjeto = &quot;kyc/%s/%s%s.%s&quot;.formatted(</span>
+<span class="fc" id="L62">                solicitudId, tipoDocumento.prefijoDeObjeto(), UUID.randomUUID(), extensionLimpia);</span>
+
+<span class="fc" id="L64">        return almacen.generarUrlDeSubida(claveDeObjeto, tipoDocumento.tipoDeContenidoEsperado(extensionLimpia),</span>
+                TipoDeDocumentoKyc.TAMANO_MAXIMO_BYTES);
+    }
+
+    /**
+     * Sanitiza y valida que la extensión pertenezca al catálogo permitido (jpg, jpeg, png, webp).
+     * Sin PDF: kyc-service no puede analizarlo (ver {@link TipoDeDocumentoKyc#tipoDeContenidoEsperado}).
+     *
+     * @param extension Extensión recibida en el requerimiento.
+     * @return Extensión limpia en minúsculas.
+     */
+    private String sanitizarExtension(String extension) {
+<span class="fc bfc" id="L76" title="All 4 branches covered.">        if (extension == null || extension.isBlank()) {</span>
+<span class="fc" id="L77">            return &quot;jpg&quot;;</span>
+        }
+<span class="fc" id="L79">        String limpia = PATRON_CARACTERES_INVALIDOS.matcher(extension.trim().toLowerCase(Locale.ROOT)).replaceAll(&quot;&quot;);</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">        if (!EXTENSIONES_PERMITIDAS.contains(limpia)) {</span>
+<span class="fc" id="L81">            throw new IllegalArgumentException(&quot;La extensión del archivo debe ser jpg, jpeg, png o webp.&quot;);</span>
+        }
+<span class="fc" id="L83">        return limpia;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

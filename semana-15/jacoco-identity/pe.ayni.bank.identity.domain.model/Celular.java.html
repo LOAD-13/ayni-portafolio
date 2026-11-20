@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Celular.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">Celular.java</span></div><h1>Celular.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.util.Objects;
+import java.util.regex.Pattern;
+
+/**
+ * Numero de telefono movil peruano: nueve digitos que empiezan en 9.
+ *
+ * &lt;p&gt;El 9 inicial no es una convencion nuestra. En el plan de numeracion del Peru, todos
+ * los moviles empiezan en 9 desde 2008; un numero de nueve digitos que empieza por otra
+ * cifra no es un movil y no puede recibir el codigo de verificacion.
+ *
+ * &lt;p&gt;Se aceptan espacios y guiones al construirlo porque la gente los escribe, y se
+ * eliminan al normalizar. Rechazar «987 654 321» seria pedantear con el usuario sobre
+ * algo que el sistema puede resolver solo.
+ */
+public record Celular(String valor) {
+
+<span class="fc" id="L19">    private static final Pattern FORMATO = Pattern.compile(&quot;^9[0-9]{8}$&quot;);</span>
+<span class="fc" id="L20">    private static final Pattern SEPARADORES = Pattern.compile(&quot;[\\s-]&quot;);</span>
+
+<span class="fc" id="L22">    public Celular {</span>
+<span class="fc" id="L23">        Objects.requireNonNull(valor, &quot;El numero de celular es obligatorio.&quot;);</span>
+<span class="fc" id="L24">        valor = SEPARADORES.matcher(valor.trim()).replaceAll(&quot;&quot;);</span>
+<span class="fc bfc" id="L25" title="All 2 branches covered.">        if (!FORMATO.matcher(valor).matches()) {</span>
+<span class="fc" id="L26">            throw new IllegalArgumentException(</span>
+                    &quot;El celular debe tener nueve digitos y empezar en 9.&quot;);
+        }
+<span class="fc" id="L29">    }</span>
+
+    /**
+     * Representacion enmascarada, apta para diagnostico. Deja visibles los tres ultimos
+     * digitos, que es lo que permite a la persona reconocer su numero sin exponerlo.
+     */
+    public String enmascarado() {
+<span class="fc" id="L36">        return &quot;******&quot; + valor.substring(6);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

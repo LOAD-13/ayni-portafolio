@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ExtraerDatosDelDniService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">ExtraerDatosDelDniService.java</span></div><h1>ExtraerDatosDelDniService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import pe.ayni.bank.identity.domain.model.CapturasIncompletasException;
+import pe.ayni.bank.identity.domain.model.DocumentoKyc;
+import pe.ayni.bank.identity.domain.model.KycServiceNoDisponibleException;
+import pe.ayni.bank.identity.domain.model.LecturaDelDni;
+import pe.ayni.bank.identity.domain.model.ResultadoDeExtraccion;
+import pe.ayni.bank.identity.domain.model.SolicitudNoExisteException;
+import pe.ayni.bank.identity.domain.model.TipoDeDocumentoKyc;
+import pe.ayni.bank.identity.domain.port.in.ExtraerDatosDelDniUseCase;
+import pe.ayni.bank.identity.domain.port.in.GestionarFalloDeVerificacionKycUseCase;
+import pe.ayni.bank.identity.domain.port.out.AlmacenDeDocumentosPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeDocumentosKycPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeMetodoSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+import pe.ayni.bank.identity.domain.port.out.VerificadorKycPort;
+
+/**
+ * HU-02 · Lee los datos del DNI de las dos fotos aceptadas (escenario 1, ADR-0028).
+ *
+ * &lt;p&gt;Antes de leer, comprueba que las fotos siguen siendo las que se evaluaron: la politica
+ * de subida permite volver a escribir la misma clave durante cinco minutos, y el hash
+ * guardado es lo que delata ese cambio.
+ *
+ * &lt;p&gt;Si el OCR no encuentra los datos, cuenta como un intento fallido del reverso: es la
+ * cara que trae el MRZ, la fuente principal de la lectura, y la que hay que repetir.
+ */
+@Service
+public class ExtraerDatosDelDniService implements ExtraerDatosDelDniUseCase {
+
+<span class="fc" id="L40">    private static final Logger log = LoggerFactory.getLogger(ExtraerDatosDelDniService.class);</span>
+
+    private final RepositorioDeSolicitudesPort solicitudes;
+    private final RepositorioDeDocumentosKycPort documentos;
+    private final AlmacenDeDocumentosPort almacen;
+    private final VerificadorKycPort verificador;
+    private final GestionarFalloDeVerificacionKycUseCase fallos;
+    private final RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor;
+    private final RepositorioDeSegundoFactorPort segundosFactores;
+
+    public ExtraerDatosDelDniService(RepositorioDeSolicitudesPort solicitudes,
+                                     RepositorioDeDocumentosKycPort documentos,
+                                     AlmacenDeDocumentosPort almacen,
+                                     VerificadorKycPort verificador,
+                                     GestionarFalloDeVerificacionKycUseCase fallos) {
+<span class="fc" id="L55">        this(solicitudes, documentos, almacen, verificador, fallos, null, null);</span>
+<span class="fc" id="L56">    }</span>
+
+    @Autowired
+    public ExtraerDatosDelDniService(RepositorioDeSolicitudesPort solicitudes,
+                                     RepositorioDeDocumentosKycPort documentos,
+                                     AlmacenDeDocumentosPort almacen,
+                                     VerificadorKycPort verificador,
+                                     GestionarFalloDeVerificacionKycUseCase fallos,
+                                     @Autowired(required = false) RepositorioDeMetodoSegundoFactorPort metodosSegundoFactor,
+<span class="fc" id="L65">                                     @Autowired(required = false) RepositorioDeSegundoFactorPort segundosFactores) {</span>
+<span class="fc" id="L66">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L67">        this.documentos = documentos;</span>
+<span class="fc" id="L68">        this.almacen = almacen;</span>
+<span class="fc" id="L69">        this.verificador = verificador;</span>
+<span class="fc" id="L70">        this.fallos = fallos;</span>
+<span class="fc" id="L71">        this.metodosSegundoFactor = metodosSegundoFactor;</span>
+<span class="fc" id="L72">        this.segundosFactores = segundosFactores;</span>
+<span class="fc" id="L73">    }</span>
+
+    @Override
+    public ResultadoDeExtraccion extraer(UUID solicitudId) {
+<span class="fc" id="L77">        UUID titularId = solicitudes.titularDe(solicitudId)</span>
+<span class="pc" id="L78">                .orElseThrow(() -&gt; new SolicitudNoExisteException(</span>
+                        &quot;La solicitud no existe o es un senuelo sin titular.&quot;));
+<span class="fc" id="L80">        GuardiaDeSegundoFactorEnKyc.exigirVerificado(titularId, metodosSegundoFactor, segundosFactores);</span>
+
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">        if (solicitudes.estaEnRevisionManual(solicitudId)) {</span>
+<span class="nc" id="L83">            return ResultadoDeExtraccion.enRevisionManual();</span>
+        }
+
+<span class="fc" id="L86">        DocumentoKyc anverso = documentos.ultimoDe(solicitudId, TipoDeDocumentoKyc.ANVERSO)</span>
+<span class="fc" id="L87">                .orElseThrow(() -&gt; new CapturasIncompletasException(&quot;Falta la foto del anverso del DNI.&quot;));</span>
+<span class="fc" id="L88">        DocumentoKyc reverso = documentos.ultimoDe(solicitudId, TipoDeDocumentoKyc.REVERSO)</span>
+<span class="pc" id="L89">                .orElseThrow(() -&gt; new CapturasIncompletasException(&quot;Falta la foto del reverso del DNI.&quot;));</span>
+
+<span class="pc bpc" id="L91" title="1 of 4 branches missed.">        if (!sigueIntacto(anverso) || !sigueIntacto(reverso)) {</span>
+<span class="fc" id="L92">            log.warn(&quot;Un documento KYC cambio despues de evaluarse. solicitudId={}&quot;, solicitudId);</span>
+<span class="fc" id="L93">            fallos.derivarPorDiscrepancia(solicitudId);</span>
+<span class="fc" id="L94">            return ResultadoDeExtraccion.enRevisionManual();</span>
+        }
+
+        Optional&lt;LecturaDelDni&gt; lectura;
+        try {
+<span class="fc" id="L99">            lectura = verificador.extraer(anverso.claveDeObjeto(), reverso.claveDeObjeto());</span>
+<span class="fc" id="L100">        } catch (KycServiceNoDisponibleException e) {</span>
+<span class="fc" id="L101">            fallos.derivarPorServicioNoDisponible(solicitudId);</span>
+<span class="fc" id="L102">            return ResultadoDeExtraccion.diferida();</span>
+<span class="fc" id="L103">        }</span>
+
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (lectura.isEmpty()) {</span>
+<span class="fc" id="L106">            return ResultadoDeExtraccion.ilegible(</span>
+<span class="fc" id="L107">                    fallos.registrarFalloDeUsuario(solicitudId, TipoDeDocumentoKyc.REVERSO));</span>
+        }
+
+<span class="fc" id="L110">        documentos.guardarLectura(solicitudId, lectura.get());</span>
+<span class="fc" id="L111">        return ResultadoDeExtraccion.leida(lectura.get());</span>
+    }
+
+    private boolean sigueIntacto(DocumentoKyc documento) {
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">        return almacen.describir(documento.claveDeObjeto()).isPresent()</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">                &amp;&amp; almacen.calcularHash(documento.claveDeObjeto()).equals(documento.hashSha256());</span>
+    }
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

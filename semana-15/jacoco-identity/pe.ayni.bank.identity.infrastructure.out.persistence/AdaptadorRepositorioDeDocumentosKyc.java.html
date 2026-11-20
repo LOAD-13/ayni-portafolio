@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdaptadorRepositorioDeDocumentosKyc.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.persistence</a> &gt; <span class="el_source">AdaptadorRepositorioDeDocumentosKyc.java</span></div><h1>AdaptadorRepositorioDeDocumentosKyc.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.persistence;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.DatosDelDni;
+import pe.ayni.bank.identity.domain.model.DocumentoKyc;
+import pe.ayni.bank.identity.domain.model.FuenteDeLectura;
+import pe.ayni.bank.identity.domain.model.LecturaDelDni;
+import pe.ayni.bank.identity.domain.model.TipoDeDocumentoKyc;
+import pe.ayni.bank.identity.domain.port.out.CifradorDeDatosPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeDocumentosKycPort;
+
+/** Implementa {@link RepositorioDeDocumentosKycPort} sobre JPA. */
+@Repository
+public class AdaptadorRepositorioDeDocumentosKyc implements RepositorioDeDocumentosKycPort {
+
+    /** Las lecturas de la maquina; las del titular no cuentan como lectura del OCR. */
+<span class="fc" id="L24">    private static final List&lt;String&gt; FUENTES_DEL_OCR =</span>
+<span class="fc" id="L25">            List.of(FuenteDeLectura.MRZ.name(), FuenteDeLectura.HEURISTICA_ANVERSO.name());</span>
+
+    private final DocumentoKycJpaRepository documentos;
+    private final LecturaDniJpaRepository lecturas;
+    private final CifradorDeDatosPort cifrador;
+    private final Clock reloj;
+
+    AdaptadorRepositorioDeDocumentosKyc(DocumentoKycJpaRepository documentos,
+                                        LecturaDniJpaRepository lecturas,
+                                        CifradorDeDatosPort cifrador,
+<span class="fc" id="L35">                                        Clock reloj) {</span>
+<span class="fc" id="L36">        this.documentos = documentos;</span>
+<span class="fc" id="L37">        this.lecturas = lecturas;</span>
+<span class="fc" id="L38">        this.cifrador = cifrador;</span>
+<span class="fc" id="L39">        this.reloj = reloj;</span>
+<span class="fc" id="L40">    }</span>
+
+    @Override
+    @Transactional
+    public void guardar(DocumentoKyc documento) {
+<span class="fc" id="L45">        documentos.save(new DocumentoKycEntity(</span>
+<span class="fc" id="L46">                documento.id(), documento.solicitudId(), documento.tipo().name(), documento.claveDeObjeto(),</span>
+<span class="fc" id="L47">                documento.hashSha256(), documento.tipoDeContenido(), documento.tamanoBytes(),</span>
+<span class="fc" id="L48">                documento.subidoEn()));</span>
+<span class="fc" id="L49">    }</span>
+
+    @Override
+    public Optional&lt;DocumentoKyc&gt; ultimoDe(UUID solicitudId, TipoDeDocumentoKyc tipo) {
+<span class="fc" id="L53">        return documentos.findFirstBySolicitudIdAndTipoDocumentoOrderBySubidoEnDesc(solicitudId, tipo.name())</span>
+<span class="fc" id="L54">                .map(fila -&gt; new DocumentoKyc(</span>
+<span class="fc" id="L55">                        fila.getId(), fila.getSolicitudId(), TipoDeDocumentoKyc.valueOf(fila.getTipoDocumento()),</span>
+<span class="fc" id="L56">                        fila.getObjectKey(), fila.getHashSha256(), fila.getMimeType(), fila.getTamanoBytes(),</span>
+<span class="fc" id="L57">                        fila.getSubidoEn()));</span>
+    }
+
+    /** El numero se cifra aqui, igual que el declarado en {@code AdaptadorRepositorioDeSolicitudes}. */
+    @Override
+    @Transactional
+    public void guardarLectura(UUID solicitudId, LecturaDelDni lectura) {
+<span class="fc" id="L64">        DatosDelDni datos = lectura.datos();</span>
+<span class="fc" id="L65">        lecturas.save(new LecturaDniEntity(</span>
+<span class="fc" id="L66">                UUID.randomUUID(), solicitudId, lectura.fuente().name(), lectura.confiable(),</span>
+<span class="fc" id="L67">                cifrador.cifrar(datos.numero()), datos.ultimos4(), datos.nombres(), datos.apellidos(),</span>
+<span class="fc" id="L68">                datos.fechaNacimiento(), datos.sexo(), datos.fechaEmision(), reloj.instant()));</span>
+<span class="fc" id="L69">    }</span>
+
+    @Override
+    public Optional&lt;LecturaDelDni&gt; ultimaLecturaOcrDe(UUID solicitudId) {
+<span class="fc" id="L73">        return lecturas.findFirstBySolicitudIdAndFuenteInOrderByLeidaEnDesc(solicitudId, FUENTES_DEL_OCR)</span>
+<span class="fc" id="L74">                .map(fila -&gt; new LecturaDelDni(</span>
+<span class="fc" id="L75">                        new DatosDelDni(cifrador.descifrar(fila.getNumeroCifrado()), fila.getNombres(),</span>
+<span class="fc" id="L76">                                fila.getApellidos(), fila.getFechaNacimiento(), fila.getSexo(),</span>
+<span class="fc" id="L77">                                fila.getFechaEmision()),</span>
+<span class="fc" id="L78">                        FuenteDeLectura.valueOf(fila.getFuente()),</span>
+<span class="fc" id="L79">                        fila.isConfiable()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

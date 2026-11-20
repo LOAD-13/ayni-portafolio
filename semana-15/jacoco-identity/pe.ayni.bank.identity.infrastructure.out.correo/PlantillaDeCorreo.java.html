@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlantillaDeCorreo.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.correo</a> &gt; <span class="el_source">PlantillaDeCorreo.java</span></div><h1>PlantillaDeCorreo.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.correo;
+
+import org.springframework.web.util.HtmlUtils;
+
+/**
+ * Las plantillas de los correos al cliente: asunto, version HTML y version de texto.
+ *
+ * &lt;p&gt;Cada una recibe un solo dato variable —un enlace o un codigo—, que se escapa siempre
+ * antes de entrar en el HTML. Ningun correo pide contrasenas ni codigos de vuelta: es lo
+ * primero que se le ensena al cliente para que reconozca un correo falso.
+ */
+<span class="fc" id="L12">public enum PlantillaDeCorreo {</span>
+
+<span class="fc" id="L14">    BIENVENIDA(&quot;Continua la apertura de tu cuenta Ayni&quot;,</span>
+            &quot;Ya casi esta. Para abrir tu cuenta solo falta verificar tu identidad con tu DNI y una selfie.&quot;,
+            &quot;Continuar con la verificacion&quot;, true),
+<span class="fc" id="L17">    INTENTO_DE_REGISTRO(&quot;Alguien intento registrarse con tu correo&quot;,</span>
+            &quot;Se intento abrir una cuenta Ayni con este correo, que ya tiene una. Si fuiste tu, solo ingresa. &quot;
+                    + &quot;Si no, no tienes que hacer nada: tu cuenta sigue protegida.&quot;,
+            &quot;Ir a mi banca&quot;, true),
+<span class="fc" id="L21">    CODIGO_DE_VERIFICACION(&quot;Tu codigo de verificacion Ayni&quot;,</span>
+            &quot;Usa este codigo para continuar. Vence en 10 minutos. Nadie de Ayni Bank te lo pedira por telefono, &quot;
+                    + &quot;correo ni mensaje.&quot;,
+            null, false),
+<span class="fc" id="L25">    INGRESO_PAUSADO(&quot;Pausamos el ingreso a tu cuenta&quot;,</span>
+            &quot;Detectamos varios intentos fallidos y pausamos el ingreso unos minutos para protegerte.&quot;,
+            &quot;Ir a mi banca&quot;, true),
+<span class="fc" id="L28">    SESION_CERRADA(&quot;Cerramos tu sesion por seguridad&quot;,</span>
+            &quot;Detectamos el uso de una sesion que ya no era valida y cerramos todas por seguridad. &quot;
+                    + &quot;Vuelve a ingresar con tu contrasena y tu segundo factor.&quot;,
+            &quot;Volver a ingresar&quot;, true),
+<span class="fc" id="L32">    REVISION_MANUAL(&quot;Estamos revisando tu identidad&quot;,</span>
+            &quot;Tu verificacion de identidad paso a revision manual. Te avisaremos en cuanto termine.&quot;,
+            &quot;Ir a Ayni Bank&quot;, true),
+<span class="fc" id="L35">    RECUPERACION(&quot;Cambia tu contrasena de Ayni&quot;,</span>
+            &quot;Pediste cambiar tu contrasena. El enlace vence en 30 minutos y sirve una sola vez. &quot;
+                    + &quot;Si no fuiste tu, ignora este correo: tu contrasena no cambia y nadie entra sin tu &quot;
+                    + &quot;segundo factor.&quot;,
+            &quot;Crear una contrasena nueva&quot;, true),
+<span class="fc" id="L40">    CONTRASENA_CAMBIADA(&quot;Tu contrasena de Ayni cambio&quot;,</span>
+            &quot;La contrasena de tu cuenta acaba de cambiar y cerramos todas tus sesiones abiertas. &quot;
+                    + &quot;Si no fuiste tu, pide un enlace nuevo desde la pantalla de ingreso y escribenos.&quot;,
+            &quot;Ir a mi banca&quot;, true);
+
+    private final String asunto;
+    private final String cuerpo;
+    private final String textoDelBoton;
+    private final boolean datoEsEnlace;
+
+<span class="fc" id="L50">    PlantillaDeCorreo(String asunto, String cuerpo, String textoDelBoton, boolean datoEsEnlace) {</span>
+<span class="fc" id="L51">        this.asunto = asunto;</span>
+<span class="fc" id="L52">        this.cuerpo = cuerpo;</span>
+<span class="fc" id="L53">        this.textoDelBoton = textoDelBoton;</span>
+<span class="fc" id="L54">        this.datoEsEnlace = datoEsEnlace;</span>
+<span class="fc" id="L55">    }</span>
+
+    public String asunto() {
+<span class="fc" id="L58">        return asunto;</span>
+    }
+
+    public String texto(String dato) {
+<span class="fc" id="L62">        return cuerpo + &quot;\n\n&quot; + dato + &quot;\n\nAyni Bank · Banca 100 % digital. Proyecto academico (UTP).&quot;;</span>
+    }
+
+    public String html(String dato) {
+<span class="fc" id="L66">        String seguro = HtmlUtils.htmlEscape(dato);</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        String accion = datoEsEnlace</span>
+                ? &quot;&lt;a href=\&quot;&quot; + seguro + &quot;\&quot; style=\&quot;display:inline-block;background:#064475;color:#ffffff;&quot;
+                    + &quot;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600\&quot;&gt;&quot;
+<span class="fc" id="L70">                    + HtmlUtils.htmlEscape(textoDelBoton) + &quot;&lt;/a&gt;&quot;</span>
+                : &quot;&lt;p style=\&quot;font-size:32px;letter-spacing:8px;font-weight:700;color:#064475;margin:8px 0\&quot;&gt;&quot;
+<span class="fc" id="L72">                    + seguro + &quot;&lt;/p&gt;&quot;;</span>
+<span class="fc" id="L73">        return &quot;&lt;div style=\&quot;font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1f2933\&quot;&gt;&quot;</span>
+                + &quot;&lt;p style=\&quot;font-size:20px;font-weight:700;color:#064475\&quot;&gt;AYNI Bank&lt;/p&gt;&quot;
+<span class="fc" id="L75">                + &quot;&lt;h2 style=\&quot;color:#0b2a4a\&quot;&gt;&quot; + HtmlUtils.htmlEscape(asunto) + &quot;&lt;/h2&gt;&quot;</span>
+<span class="fc" id="L76">                + &quot;&lt;p style=\&quot;line-height:1.6\&quot;&gt;&quot; + HtmlUtils.htmlEscape(cuerpo) + &quot;&lt;/p&gt;&quot;</span>
+                + accion
+                + &quot;&lt;p style=\&quot;font-size:12px;color:#6b7785;margin-top:32px\&quot;&gt;Ayni Bank · Banca 100 % digital. &quot;
+                + &quot;Proyecto academico de la Universidad Tecnologica del Peru.&lt;/p&gt;&lt;/div&gt;&quot;;
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

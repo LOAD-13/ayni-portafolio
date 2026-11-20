@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PublicadorDeSolicitudesPorAmqp.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.messaging</a> &gt; <span class="el_source">PublicadorDeSolicitudesPorAmqp.java</span></div><h1>PublicadorDeSolicitudesPorAmqp.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.messaging;
+
+import java.time.Clock;
+import java.util.UUID;
+
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.model.CorreoElectronico;
+import pe.ayni.bank.identity.domain.model.MotivoDeRechazoDeSolicitud;
+import pe.ayni.bank.identity.domain.port.out.PublicadorDeSolicitudesPort;
+import pe.ayni.bank.identity.infrastructure.config.ConfiguracionDeMensajeria;
+
+/**
+ * Publica en RabbitMQ que una solicitud quedo aprobada.
+ *
+ * &lt;p&gt;&lt;strong&gt;Sin bandeja de salida, y eso es una deuda consciente.&lt;/strong&gt; Lo correcto
+ * segun ADR-0003 es escribir el evento en una tabla dentro de la misma transaccion y
+ * publicarlo despues, exactamente como hace core-banking con {@code CuentaAperturada}. Aqui
+ * se publica directo porque montar el segundo outbox se lleva por delante lo que queda de
+ * sprint, y el riesgo concreto es acotado: si el envio falla, la solicitud queda aprobada y
+ * la cuenta no se abre, cosa que se resuelve reprocesando.
+ *
+ * &lt;p&gt;Queda anotado en lugar de escondido, y con el mismo criterio que
+ * {@code NotificadorDeRegistroPorEventos}: entra con HU-13, que es la que trae el outbox
+ * completo a identidad.
+ */
+@Component
+public class PublicadorDeSolicitudesPorAmqp implements PublicadorDeSolicitudesPort {
+
+    private final RabbitTemplate rabbit;
+    private final Clock reloj;
+
+<span class="fc" id="L34">    public PublicadorDeSolicitudesPorAmqp(RabbitTemplate rabbit, Clock reloj) {</span>
+<span class="fc" id="L35">        this.rabbit = rabbit;</span>
+<span class="fc" id="L36">        this.reloj = reloj;</span>
+<span class="fc" id="L37">    }</span>
+
+    @Override
+    public void anunciarAprobacion(UUID solicitudId, UUID usuarioId) {
+<span class="nc" id="L41">        rabbit.convertAndSend(</span>
+                ConfiguracionDeMensajeria.EXCHANGE,
+                ConfiguracionDeMensajeria.CLAVE_SOLICITUD_APROBADA,
+<span class="nc" id="L44">                new SolicitudAprobada(solicitudId, usuarioId, reloj.instant().toString()));</span>
+<span class="nc" id="L45">    }</span>
+
+    @Override
+    public void anunciarTitularActivado(UUID usuarioId, CorreoElectronico correo, String nombrePila) {
+<span class="fc" id="L49">        rabbit.convertAndSend(</span>
+                ConfiguracionDeMensajeria.EXCHANGE,
+                ConfiguracionDeMensajeria.CLAVE_TITULAR_ACTIVADO,
+<span class="fc" id="L52">                new TitularActivado(usuarioId, correo.valor(), nombrePila, reloj.instant().toString()));</span>
+<span class="fc" id="L53">    }</span>
+
+    @Override
+    public void anunciarRechazo(UUID solicitudId, UUID usuarioId, CorreoElectronico correo, String nombrePila,
+                                MotivoDeRechazoDeSolicitud motivo) {
+<span class="nc" id="L58">        rabbit.convertAndSend(</span>
+                ConfiguracionDeMensajeria.EXCHANGE,
+                ConfiguracionDeMensajeria.CLAVE_SOLICITUD_RECHAZADA,
+<span class="nc" id="L61">                new SolicitudRechazada(solicitudId, usuarioId, correo.valor(), nombrePila, motivo.name(),</span>
+<span class="nc" id="L62">                        motivo.detalle(), reloj.instant().toString()));</span>
+<span class="nc" id="L63">    }</span>
+
+    /**
+     * HU-05 escenario 3: el contrato con notification-service. Lleva el motivo y su texto ya
+     * redactado, para que quien envia el correo no tenga que conocer los motivos de identity.
+     */
+<span class="nc" id="L69">    public record SolicitudRechazada(UUID solicitudId, UUID usuarioId, String correo, String nombrePila,</span>
+                                     String motivo, String detalle, String rechazadaEn) {
+
+        /** El correo es dato personal: no sale entero en una traza. */
+        @Override
+        public String toString() {
+<span class="nc" id="L75">            return &quot;SolicitudRechazada[solicitudId=&quot; + solicitudId + &quot;, motivo=&quot; + motivo + &quot;]&quot;;</span>
+        }
+    }
+
+    /** HU-13: el contrato con notification-service. Lleva el correo, y nada mas sensible. */
+<span class="fc" id="L80">    public record TitularActivado(UUID usuarioId, String correo, String nombrePila, String activadoEn) {</span>
+
+        /** El correo es dato personal: no sale entero en una traza. */
+        @Override
+        public String toString() {
+<span class="fc" id="L85">            return &quot;TitularActivado[usuarioId=&quot; + usuarioId + &quot;]&quot;;</span>
+        }
+    }
+
+    /**
+     * El contrato entre identidad y core-banking.
+     *
+     * &lt;p&gt;Se declara en los dos servicios en lugar de compartir una clase. Un modulo de
+     * eventos comunes los acoplaria en tiempo de compilacion y obligaria a desplegarlos a
+     * la vez, que es justo lo que los microservicios evitan. El contrato es el JSON.
+     */
+<span class="nc" id="L96">    public record SolicitudAprobada(UUID solicitudId, UUID usuarioId, String aprobadaEn) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

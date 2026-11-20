@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SeleccionarSegundoFactorService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.application.usecase</a> &gt; <span class="el_source">SeleccionarSegundoFactorService.java</span></div><h1>SeleccionarSegundoFactorService.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.application.usecase;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.ayni.bank.identity.domain.model.MetodoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.model.SecretoTotp;
+import pe.ayni.bank.identity.domain.model.SegundoFactor;
+import pe.ayni.bank.identity.domain.model.TipoDeSegundoFactor;
+import pe.ayni.bank.identity.domain.port.in.GenerarDesafioCodigoUseCase;
+import pe.ayni.bank.identity.domain.port.in.SeleccionarSegundoFactorUseCase;
+import pe.ayni.bank.identity.domain.port.out.GeneradorDeTotpPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeMetodoSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSegundoFactorPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeSolicitudesPort;
+import pe.ayni.bank.identity.domain.port.out.RepositorioDeUsuariosPort;
+
+/**
+ * Servicio de aplicación para seleccionar e inscribir un método de segundo factor (HU-22 / AYNI-127).
+ */
+@Service
+@Transactional
+public class SeleccionarSegundoFactorService implements SeleccionarSegundoFactorUseCase {
+
+    private final RepositorioDeMetodoSegundoFactorPort repositorioMetodos;
+    private final GeneradorDeTotpPort generadorTotp;
+    private final Clock reloj;
+    private final RepositorioDeSolicitudesPort solicitudes;
+    private final RepositorioDeSegundoFactorPort segundosFactores;
+    private final RepositorioDeUsuariosPort usuarios;
+    private final GenerarDesafioCodigoUseCase generarDesafioCodigo;
+
+    @Autowired
+    public SeleccionarSegundoFactorService(RepositorioDeMetodoSegundoFactorPort repositorioMetodos,
+                                          GeneradorDeTotpPort generadorTotp,
+                                          Clock reloj,
+                                          @Autowired(required = false) RepositorioDeSolicitudesPort solicitudes,
+                                          @Autowired(required = false) RepositorioDeSegundoFactorPort segundosFactores,
+                                          @Autowired(required = false) RepositorioDeUsuariosPort usuarios,
+<span class="fc" id="L46">                                          @Autowired(required = false) GenerarDesafioCodigoUseCase generarDesafioCodigo) {</span>
+<span class="fc" id="L47">        this.repositorioMetodos = Objects.requireNonNull(repositorioMetodos, &quot;repositorioMetodos no puede ser nulo&quot;);</span>
+<span class="fc" id="L48">        this.generadorTotp = Objects.requireNonNull(generadorTotp, &quot;generadorTotp no puede ser nulo&quot;);</span>
+<span class="fc" id="L49">        this.reloj = Objects.requireNonNull(reloj, &quot;reloj no puede ser nulo&quot;);</span>
+<span class="fc" id="L50">        this.solicitudes = solicitudes;</span>
+<span class="fc" id="L51">        this.segundosFactores = segundosFactores;</span>
+<span class="fc" id="L52">        this.usuarios = usuarios;</span>
+<span class="fc" id="L53">        this.generarDesafioCodigo = generarDesafioCodigo;</span>
+<span class="fc" id="L54">    }</span>
+
+    @Override
+    public MetodoDeSegundoFactor seleccionarMetodo(UUID usuarioId, TipoDeSegundoFactor tipo) {
+<span class="fc" id="L58">        Objects.requireNonNull(usuarioId, &quot;usuarioId no puede ser nulo&quot;);</span>
+<span class="fc" id="L59">        Objects.requireNonNull(tipo, &quot;tipo no puede ser nulo&quot;);</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (tipo == TipoDeSegundoFactor.SMS) {</span>
+<span class="fc" id="L61">            throw new IllegalArgumentException(</span>
+                    &quot;El segundo factor por SMS estará disponible próximamente. &quot;
+                            + &quot;Elige App Autenticadora o Correo Electrónico.&quot;);
+        }
+<span class="fc" id="L65">        Instant ahora = reloj.instant();</span>
+<span class="fc" id="L66">        TitularDeLaSolicitud titular = TitularDeLaSolicitud.de(usuarioId, solicitudes, usuarios);</span>
+
+        // OWASP A04 / ADR-0008 (antienumeración): una solicitud señuelo no tiene titular en la base;
+        // se responde con un método efímero indistinguible en vez de fallar con 500 por la FK.
+<span class="fc bfc" id="L70" title="All 2 branches covered.">        if (titular.senuelo()) {</span>
+<span class="fc" id="L71">            return MetodoDeSegundoFactor.inscribir(UUID.randomUUID(), usuarioId, tipo, secretoPara(tipo), ahora);</span>
+        }
+<span class="fc" id="L73">        MetodoDeSegundoFactor metodo = buscarOInscribir(titular.usuarioId(), tipo, ahora);</span>
+<span class="fc" id="L74">        inscribirSegundoFactorTotp(titular.usuarioId(), metodo, ahora);</span>
+<span class="fc" id="L75">        enviarCodigoDeConfirmacion(titular.usuarioId(), metodo);</span>
+<span class="fc" id="L76">        return metodo;</span>
+    }
+
+    /** Solo la App Autenticadora necesita un secreto TOTP; los demás métodos no guardan ninguno. */
+    private String secretoPara(TipoDeSegundoFactor tipo) {
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        return tipo == TipoDeSegundoFactor.APP_AUTENTICADORA ? generadorTotp.generarSecreto().valor() : null;</span>
+    }
+
+    private MetodoDeSegundoFactor buscarOInscribir(UUID usuarioId, TipoDeSegundoFactor tipo, Instant ahora) {
+<span class="fc" id="L85">        return repositorioMetodos.buscarPorUsuarioYTipo(usuarioId, tipo)</span>
+<span class="fc" id="L86">                .orElseGet(() -&gt; repositorioMetodos.guardar(MetodoDeSegundoFactor.inscribir(</span>
+<span class="fc" id="L87">                        UUID.randomUUID(), usuarioId, tipo, secretoPara(tipo), ahora)));</span>
+    }
+
+    /** La App Autenticadora deja además su {@link SegundoFactor}, una sola vez por usuario. */
+    private void inscribirSegundoFactorTotp(UUID usuarioId, MetodoDeSegundoFactor metodo, Instant ahora) {
+<span class="fc bfc" id="L92" title="All 4 branches covered.">        if (metodo.tipo() != TipoDeSegundoFactor.APP_AUTENTICADORA || segundosFactores == null</span>
+<span class="pc bpc" id="L93" title="2 of 4 branches missed.">                || metodo.secreto() == null || segundosFactores.buscarPorUsuario(usuarioId).isPresent()) {</span>
+<span class="fc" id="L94">            return;</span>
+        }
+<span class="fc" id="L96">        segundosFactores.guardar(SegundoFactor.inscribir(usuarioId, new SecretoTotp(metodo.secreto()), ahora));</span>
+<span class="fc" id="L97">    }</span>
+
+    /** El correo sin confirmar recibe su código en el momento de elegirlo. */
+    private void enviarCodigoDeConfirmacion(UUID usuarioId, MetodoDeSegundoFactor metodo) {
+<span class="pc bpc" id="L101" title="2 of 8 branches missed.">        if (metodo.tipo() != TipoDeSegundoFactor.CORREO_ELECTRONICO || metodo.estaConfirmado()</span>
+                || generarDesafioCodigo == null || usuarios == null
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">                || usuarios.buscarPorId(usuarioId).isEmpty()) {</span>
+<span class="fc" id="L104">            return;</span>
+        }
+<span class="fc" id="L106">        generarDesafioCodigo.generar(usuarioId, TipoDeSegundoFactor.CORREO_ELECTRONICO);</span>
+<span class="fc" id="L107">    }</span>
+}
+
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

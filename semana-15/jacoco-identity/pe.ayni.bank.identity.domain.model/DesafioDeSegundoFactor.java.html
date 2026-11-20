@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DesafioDeSegundoFactor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.domain.model</a> &gt; <span class="el_source">DesafioDeSegundoFactor.java</span></div><h1>DesafioDeSegundoFactor.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.domain.model;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * El vale que se entrega tras validar la contrasena y que la segunda pantalla canjea por
+ * un codigo de verificacion.
+ *
+ * &lt;p&gt;Existe para que la pantalla del codigo no tenga que volver a enviar la contrasena.
+ * Las dos pantallas aprobadas —«Entra a tu banca» y «Confirma que eres tu»— son dos
+ * peticiones; sin este vale, la segunda tendria que llevar la contrasena otra vez, lo que
+ * significa guardarla en el navegador entre pantalla y pantalla.
+ *
+ * &lt;p&gt;Dura dos minutos. No es una sesion: es el hueco entre teclear la contrasena y teclear
+ * el codigo. Cuanto mas corto, menos vale robarlo.
+ */
+public record DesafioDeSegundoFactor(UUID id, UUID usuarioId, Instant expiraEn) {
+
+<span class="fc" id="L22">    public static final Duration VIGENCIA = Duration.ofMinutes(2);</span>
+
+<span class="fc" id="L24">    public DesafioDeSegundoFactor {</span>
+<span class="fc" id="L25">        Objects.requireNonNull(id);</span>
+<span class="fc" id="L26">        Objects.requireNonNull(usuarioId);</span>
+<span class="fc" id="L27">        Objects.requireNonNull(expiraEn);</span>
+<span class="fc" id="L28">    }</span>
+
+    public static DesafioDeSegundoFactor abrir(UUID usuarioId, Instant momento) {
+<span class="fc" id="L31">        return new DesafioDeSegundoFactor(UUID.randomUUID(), usuarioId,</span>
+<span class="fc" id="L32">                momento.plus(VIGENCIA));</span>
+    }
+
+    public boolean haCaducado(Instant momento) {
+<span class="fc bfc" id="L36" title="All 2 branches covered.">        return !momento.isBefore(expiraEn);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdaptadorPistaDeAuditoria.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.persistence</a> &gt; <span class="el_source">AdaptadorPistaDeAuditoria.java</span></div><h1>AdaptadorPistaDeAuditoria.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.persistence;
+
+import java.time.Clock;
+import java.util.UUID;
+
+import org.springframework.stereotype.Repository;
+
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+
+import pe.ayni.bank.identity.domain.model.HuellaDeCliente;
+import pe.ayni.bank.identity.domain.model.TipoDeEventoDeAcceso;
+import pe.ayni.bank.identity.domain.port.out.PistaDeAuditoriaPort;
+
+/**
+ * Implementa {@link PistaDeAuditoriaPort} sobre JPA.
+ *
+ * &lt;p&gt;Cada evento suma tambien en {@code ayni_acceso_eventos_total{tipo}}, que alimenta los
+ * KPIs de ingreso en Grafana (AYNI-159). La metrica solo lleva el tipo: ni usuario ni IP.
+ */
+@Repository
+public class AdaptadorPistaDeAuditoria implements PistaDeAuditoriaPort {
+
+    private final EventoAuditoriaJpaRepository repositorio;
+    private final Clock reloj;
+    private final MeterRegistry metricas;
+
+    AdaptadorPistaDeAuditoria(EventoAuditoriaJpaRepository repositorio, Clock reloj,
+<span class="fc" id="L29">                              MeterRegistry metricas) {</span>
+<span class="fc" id="L30">        this.repositorio = repositorio;</span>
+<span class="fc" id="L31">        this.reloj = reloj;</span>
+<span class="fc" id="L32">        this.metricas = metricas;</span>
+        // Todas las series en 0 al arrancar: increase() de Prometheus no ve el primer evento
+        // de una serie que nace ya valiendo 1, y el tablero de accesos quedaba en 0.
+<span class="fc bfc" id="L35" title="All 2 branches covered.">        for (TipoDeEventoDeAcceso tipo : TipoDeEventoDeAcceso.values()) {</span>
+<span class="fc" id="L36">            contador(tipo);</span>
+        }
+<span class="fc" id="L38">    }</span>
+
+    private Counter contador(TipoDeEventoDeAcceso tipo) {
+<span class="fc" id="L41">        return Counter.builder(&quot;ayni.acceso.eventos&quot;)</span>
+<span class="fc" id="L42">                .description(&quot;Eventos de acceso: ingresos, fallos, bloqueos y renovaciones&quot;)</span>
+<span class="fc" id="L43">                .tag(&quot;tipo&quot;, tipo.name())</span>
+<span class="fc" id="L44">                .register(metricas);</span>
+    }
+
+    @Override
+    public void registrar(TipoDeEventoDeAcceso tipo, UUID usuarioId,
+                          HuellaDeCliente cliente) {
+<span class="fc" id="L50">        repositorio.save(new EventoAuditoriaEntity(</span>
+<span class="fc" id="L51">                tipo.name(), usuarioId, cliente.ip(), cliente.agenteDeUsuario(),</span>
+<span class="fc" id="L52">                reloj.instant()));</span>
+<span class="fc" id="L53">        contador(tipo).increment();</span>
+<span class="fc" id="L54">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

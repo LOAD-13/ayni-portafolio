@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EnviadorDeCorreoSes.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.correo</a> &gt; <span class="el_source">EnviadorDeCorreoSes.java</span></div><h1>EnviadorDeCorreoSes.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.correo;
+
+import java.nio.charset.StandardCharsets;
+
+import software.amazon.awssdk.services.sesv2.SesV2Client;
+import software.amazon.awssdk.services.sesv2.model.Body;
+import software.amazon.awssdk.services.sesv2.model.Content;
+import software.amazon.awssdk.services.sesv2.model.Destination;
+import software.amazon.awssdk.services.sesv2.model.EmailContent;
+import software.amazon.awssdk.services.sesv2.model.Message;
+import software.amazon.awssdk.services.sesv2.model.SendEmailRequest;
+
+/**
+ * Envio por Amazon SES.
+ *
+ * &lt;p&gt;Las credenciales no estan en ningun fichero: el SDK las toma del rol de la instancia
+ * EC2, que solo tiene permiso de enviar desde el remitente configurado. Ver ADR-0026.
+ */
+public class EnviadorDeCorreoSes implements EnviadorDeCorreo {
+
+    private final SesV2Client ses;
+    private final String remitente;
+
+<span class="fc" id="L24">    public EnviadorDeCorreoSes(SesV2Client ses, String remitente) {</span>
+<span class="fc" id="L25">        this.ses = ses;</span>
+<span class="fc" id="L26">        this.remitente = remitente;</span>
+<span class="fc" id="L27">    }</span>
+
+    @Override
+    public void enviar(String destinatario, String asunto, String html, String texto) {
+<span class="fc" id="L31">        ses.sendEmail(SendEmailRequest.builder()</span>
+<span class="fc" id="L32">                .fromEmailAddress(remitente)</span>
+<span class="fc" id="L33">                .destination(Destination.builder().toAddresses(destinatario).build())</span>
+<span class="fc" id="L34">                .content(EmailContent.builder().simple(Message.builder()</span>
+<span class="fc" id="L35">                        .subject(contenido(asunto))</span>
+<span class="fc" id="L36">                        .body(Body.builder().html(contenido(html)).text(contenido(texto)).build())</span>
+<span class="fc" id="L37">                        .build()).build())</span>
+<span class="fc" id="L38">                .build());</span>
+<span class="fc" id="L39">    }</span>
+
+    private static Content contenido(String datos) {
+<span class="fc" id="L42">        return Content.builder().data(datos).charset(StandardCharsets.UTF_8.name()).build();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>

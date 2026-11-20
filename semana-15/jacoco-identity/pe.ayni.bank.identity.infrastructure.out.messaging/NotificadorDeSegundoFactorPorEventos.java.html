@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NotificadorDeSegundoFactorPorEventos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">ayni-identity-service</a> &gt; <a href="index.source.html" class="el_package">pe.ayni.bank.identity.infrastructure.out.messaging</a> &gt; <span class="el_source">NotificadorDeSegundoFactorPorEventos.java</span></div><h1>NotificadorDeSegundoFactorPorEventos.java</h1><pre class="source lang-java linenums">package pe.ayni.bank.identity.infrastructure.out.messaging;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+import pe.ayni.bank.identity.domain.model.Celular;
+import pe.ayni.bank.identity.domain.model.CorreoElectronico;
+import pe.ayni.bank.identity.domain.port.out.NotificadorDeSegundoFactorPort;
+
+/**
+ * Implementacion provisional del notificador: registra la intencion en el log.
+ *
+ * &lt;p&gt;Misma reserva que {@link NotificadorDeRegistroPorEventos}: la entrega real la hace
+ * {@code ayni-notification-service} por outbox transaccional (ADR-0003), y eso llega con
+ * HU-13. Hasta entonces, generar un desafio OTP sin dejar ni este rastro dejaba el codigo
+ * en claro calculado y descartado sin que nada indicara que el envio nunca ocurrio.
+ *
+ * &lt;p&gt;El codigo en claro no se registra: ni el usuario legitimo ni un atacante con acceso a
+ * Loki deben poder leerlo desde aqui. Solo se dice que existio un desafio para ese
+ * destinatario enmascarado.
+ *
+ * &lt;p&gt;Es el bean por defecto ({@code !e2e}): fuera del perfil de pruebas de extremo a
+ * extremo, {@link NotificadorDeSegundoFactorPorCorreoDePrueba} no se activa.
+ */
+@Component
+@Profile(&quot;!e2e &amp; !prod&quot;)
+<span class="fc" id="L29">public class NotificadorDeSegundoFactorPorEventos implements NotificadorDeSegundoFactorPort {</span>
+
+<span class="fc" id="L31">    private static final Logger log =</span>
+<span class="fc" id="L32">            LoggerFactory.getLogger(NotificadorDeSegundoFactorPorEventos.class);</span>
+
+    @Override
+    public void enviarCodigoPorCorreo(CorreoElectronico correo, String codigo) {
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">        if (log.isInfoEnabled()) {</span>
+<span class="fc" id="L37">            log.info(&quot;Pendiente de publicar por outbox: plantilla=CODIGO_VERIFICACION destinatario={}&quot;,</span>
+<span class="fc" id="L38">                    correo.enmascarado());</span>
+        }
+<span class="fc" id="L40">    }</span>
+
+    @Override
+    public void enviarCodigoPorSms(Celular celular, String codigo) {
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">        if (log.isInfoEnabled()) {</span>
+<span class="fc" id="L45">            log.info(&quot;Pendiente de publicar por outbox: plantilla=CODIGO_VERIFICACION destinatario={}&quot;,</span>
+<span class="fc" id="L46">                    celular.enmascarado());</span>
+        }
+<span class="fc" id="L48">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.14.202510111229</span></div></body></html>
