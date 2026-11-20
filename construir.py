@@ -107,6 +107,12 @@ CATALOGO = [
          "simulacro de restauración verificado por partida doble.",
          "Reproducir cada caída, abrir el circuit breaker y mover la hora del desastre para ver el RPO."),
     ]),
+    ("17", "noviembre", "Recapitulación: fundamentos, calidad y Go-Live", [
+        ("Entregable", "Recapitulación y Go-Live", "Semana 17/entregables/recapitulacion-y-go-live.html",
+         "semana-17/recapitulacion-y-go-live.html", "Auditoría de fundamentos con los 39 ADR y la matriz de riesgos frente a lo "
+         "ocurrido, una métrica medida por cada atributo ISO 25010, el checklist final y el plan de la release 2.1.0.",
+         "Buscar en los ADR, filtrar los riesgos que se materializaron y marcar los pasos del Go-Live."),
+    ]),
 ]
 
 # Piezas HTML que son versiones sucesivas de un mismo entregable: comparten identificador y forman un historial.

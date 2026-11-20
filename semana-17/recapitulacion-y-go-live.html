@@ -1,0 +1,292 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recapitulación y Go-Live · Ayni Bank</title><style>
+:root{--az:#064475;--az6:#0A5A96;--az05:#F2F7FB;--az1:#E3EEF7;--g3:#D3D8DE;--g7:#4A5560;
+ --g9:#1F2933;--oro:#C59E41;--rojo:#B3261E;--verde:#0F7A52;--bg:#FFFFFF;--pan:#FFFFFF;
+ --som:rgba(0,0,0,.12);--cod:#F4F6F8;--okb:#D9EAD3;--okt:#0B5C3E;--wb:#FBF3E0;--wt:#8A6D24;--bb:#F9DEDC;--bt:#8C1D18}
+body[data-t="oscuro"]{--az:#8FC1EA;--az6:#5A9BD4;--az05:#161D26;--az1:#1E2C3A;--g3:#2C3744;
+ --g7:#8B98A6;--g9:#E3E8ED;--oro:#E0B55C;--rojo:#FF6B5E;--verde:#4FBF8B;--bg:#0F141A;--pan:#1B2430;
+ --som:rgba(0,0,0,.6);--cod:#131A22;--okb:#1E3A2C;--okt:#7FD4A8;--wb:#3A3220;--wt:#E8C77E;--bb:#3D1F1D;--bt:#FFB4AB}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Calibri,sans-serif;color:var(--g9);background:var(--bg);min-height:100vh;transition:background .25s,color .25s}
+code{font-family:Consolas,"Courier New",monospace;background:var(--cod);padding:1px 5px;border-radius:3px;font-size:.9em}
+header.top{position:sticky;top:0;z-index:60;background:var(--pan);border-bottom:1px solid var(--g3);padding:12px 26px 0}
+.tit{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font-size:19px;color:var(--az)} .tit .s{font-size:11.5px;color:var(--g7)}
+.tit .acc{margin-left:auto}
+.bt{font:inherit;font-size:11px;padding:4px 13px;border:1.5px solid var(--g3);background:var(--pan);border-radius:15px;color:var(--g7);cursor:pointer}
+.bt:hover{border-color:var(--az6);color:var(--az)} .bt.on{background:var(--az);border-color:var(--az);color:#fff;font-weight:600}
+nav.tabs{display:flex;gap:3px;margin-top:11px;overflow-x:auto}
+.tab{font:inherit;font-size:12.5px;padding:8px 16px;border:1px solid var(--g3);border-bottom:none;background:transparent;color:var(--g7);border-radius:7px 7px 0 0;cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--az);border-color:var(--az);color:#fff;font-weight:600}
+.v{display:none;padding:26px 30px 70px;max-width:1500px;margin:0 auto;animation:ap .3s} .v.on{display:block}
+@keyframes ap{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+h2{font-size:20px;color:var(--az);margin:26px 0 9px;padding-bottom:6px;border-bottom:2px solid var(--az)} h2:first-child{margin-top:0}
+h3{font-size:15px;color:var(--az);margin:19px 0 7px}
+p{line-height:1.62;font-size:13.5px;margin:9px 0} .intro{font-size:14px;color:var(--g7);max-width:1050px}
+.nota{background:var(--az05);border-left:4px solid var(--az6);padding:12px 16px;border-radius:0 6px 6px 0;margin:14px 0;font-size:13px;line-height:1.6}
+.nota.w{border-left-color:var(--oro)} .nota.b{border-left-color:var(--rojo)} .nota.g{border-left-color:var(--verde)}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px}
+th{background:var(--az);color:#fff;padding:7px 10px;text-align:left;font-size:11px}
+td{padding:7px 10px;border-bottom:1px solid var(--g3);vertical-align:top;line-height:1.5}
+.cifras{display:flex;gap:11px;flex-wrap:wrap;margin:16px 0}
+.cif{background:var(--az05);border-left:3px solid var(--az6);padding:9px 16px;border-radius:0 6px 6px 0}
+.cif b{display:block;font-size:21px;color:var(--az)} .cif span{font-size:10.5px;color:var(--g7)}
+.encargos{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:11px;margin:16px 0}
+.encargo{display:grid;grid-template-columns:34px 1fr;gap:4px 11px;text-align:left;padding:13px 15px;border:1.5px solid var(--g3);border-radius:9px;background:var(--pan);cursor:pointer;font:inherit;color:var(--g9)}
+.encargo:hover{border-color:var(--az6);box-shadow:0 3px 12px var(--som)}
+.en{grid-row:1/3;width:30px;height:30px;border-radius:50%;background:var(--az);color:#fff;display:grid;place-items:center;font-weight:700}
+.et{font-size:13.5px;font-weight:600;color:var(--az)} .ed{font-size:11.5px;color:var(--g7);line-height:1.5}
+.ses{font-size:9px;font-weight:700;padding:1px 7px;border-radius:8px;background:var(--az1);color:var(--az);margin-left:6px}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.busca{font:inherit;font-size:12.5px;padding:7px 12px;border:1.5px solid var(--g3);border-radius:8px;background:var(--pan);color:var(--g9);width:min(420px,100%)}
+.hu{border:1.5px solid var(--g3);border-radius:10px;margin:14px 0;background:var(--pan);overflow:hidden}
+.huh{display:flex;gap:12px;align-items:center;padding:11px 16px;background:var(--az05);border-bottom:1px solid var(--g3);flex-wrap:wrap}
+.huh b{color:var(--az);font-size:14px} .huh .k{font-family:Consolas,monospace;font-size:11px;color:var(--g7)}
+.est{font-size:9.5px;font-weight:700;padding:2px 8px;border-radius:8px;background:var(--okb);color:var(--okt)}
+.est.obs{background:var(--wb);color:var(--wt)} .est.no{background:var(--bb);color:var(--bt)}
+.hu table{margin:0} .hu td:nth-child(1){width:17%;font-weight:600;color:var(--az)} .hu td:nth-child(2){width:17%;font-family:Consolas,monospace;font-size:11px}
+.hu td:nth-child(3){width:14%;font-family:Consolas,monospace;font-size:11px} .hu td:nth-child(4),.hu td:nth-child(5){width:22%;font-size:11.3px}
+.hu td:nth-child(6){width:8%;font-size:10.5px;color:var(--g7)}
+.pos{color:var(--verde)} .neg{color:var(--rojo)}
+mark{background:#FFE58A;color:#000;border-radius:2px;padding:0 2px}
+.demo{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:12px 0}
+.caja{border:1.5px solid var(--g3);border-radius:9px;padding:14px 16px;background:var(--pan)}
+.caja h4{font-size:13px;color:var(--az);margin-bottom:8px}
+.res{font-family:Consolas,monospace;font-size:15px;margin-top:9px;padding:9px 11px;border-radius:6px;background:var(--cod);min-height:40px}
+.res.mal{color:var(--rojo)} .res.bien{color:var(--verde)}
+.inp{font:inherit;font-family:Consolas,monospace;width:90px;padding:4px 7px;border:1.5px solid var(--g3);border-radius:6px;background:var(--pan);color:var(--g9)}
+.barra-fila{display:grid;grid-template-columns:260px 1fr 70px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--g3);font-size:12.5px}
+.barra-fila .bl b{display:block;color:var(--az)} .barra-fila .bl span{font-size:11px;color:var(--g7)}
+.track{position:relative;height:12px;background:var(--cod);border-radius:6px;overflow:visible}
+.fill{height:100%;width:0;border-radius:6px;transition:width 1.1s cubic-bezier(.4,0,.2,1)}
+.fill.alto{background:var(--verde)} .fill.medio{background:var(--oro)} .fill.bajo{background:var(--rojo)}
+.umbral{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--g9)}
+.umbral::after{content:attr(data-u);position:absolute;top:-17px;right:4px;white-space:nowrap;font-size:9.5px;color:var(--g7)}
+.barra-fila{padding-top:16px}
+.bv{font-weight:700;font-size:15px;text-align:right}
+.bn{grid-column:1/-1;font-size:11.5px;color:var(--g7);margin-top:-3px}
+.vwrap{display:grid;grid-template-columns:minmax(320px,1.2fr) minmax(300px,1fr);gap:18px;align-items:start}
+svg text{font-family:"Segoe UI",sans-serif}
+.nodo{cursor:pointer} .nodo rect{fill:var(--pan);stroke:var(--az6);stroke-width:1.5;transition:fill .2s}
+.nodo:hover rect,.nodo.on rect{fill:var(--az1)} .nodo.on rect{stroke-width:3}
+.nodo text{fill:var(--az);font-size:12px;font-weight:600}
+#vdet{border:1.5px solid var(--az6);border-radius:9px;padding:15px 18px;background:var(--pan);min-height:160px}
+#vdet h4{color:var(--az);font-size:14px;margin-bottom:6px}
+.acc{border:1.5px solid var(--g3);border-radius:10px;margin:12px 0;background:var(--pan)}
+.acc summary{cursor:pointer;padding:12px 16px;font-weight:600;color:var(--az);list-style:none;display:flex;gap:10px;align-items:center}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary .k{font-family:Consolas,monospace;background:var(--az);color:#fff;padding:2px 8px;border-radius:6px;font-size:11px}
+.acc summary .p{margin-left:auto;font-size:11px;color:var(--g7);font-weight:400}
+.acc .cuerpo{padding:4px 18px 16px}
+.paso{display:flex;gap:9px;align-items:flex-start;padding:5px 0;font-size:13px;cursor:pointer}
+.paso input{margin-top:3px;accent-color:var(--verde)}
+.paso.hecho span{text-decoration:line-through;color:var(--g7)}
+ul.l{margin:6px 0 6px 20px;font-size:13px;line-height:1.65}
+.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+footer{font-size:11px;color:var(--g7);text-align:center;padding:20px}
+@media (max-width:700px){.v{padding:18px 14px 60px}.barra-fila{grid-template-columns:1fr}.vwrap{grid-template-columns:1fr}.hu table,.hu tbody,.hu tr,.hu td{display:block;width:100%!important}}
+@media print{header.top{position:static}.v{display:block!important}}
+
+.shot{border:1px solid var(--g3,#d9e3ec);border-radius:6px;max-width:100%;display:block;margin:10px 0}
+.capas{display:grid;gap:10px}.capa{border:1px solid var(--g3,#d9e3ec);border-radius:6px;overflow:hidden}
+.capa button{all:unset;cursor:pointer;display:flex;justify-content:space-between;width:100%;box-sizing:border-box;padding:12px 16px;font-weight:600}
+.capa:nth-child(1) button{background:rgba(6,68,117,.16)}.capa:nth-child(2) button{background:rgba(6,68,117,.12)}
+.capa:nth-child(3) button{background:rgba(6,68,117,.08)}.capa:nth-child(4) button{background:rgba(6,68,117,.04)}
+.capa ul{display:none;margin:0;padding:10px 34px 14px}.capa.on ul{display:block}
+.sim{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}.cont{border:2px solid #5fc79a;border-radius:6px;padding:10px;text-align:center;font-size:12.5px;transition:all .3s}
+.cont b{display:block;font-size:13px}.cont.muerto{border-color:#d9534f;background:rgba(217,83,79,.12);opacity:.6}.cont.rein{border-color:#e0b24f;background:rgba(224,178,79,.15)}
+.host{height:14px;border-radius:7px;background:rgba(127,127,127,.2);overflow:hidden}.host div{height:100%;background:#5fc79a;transition:width .3s}
+.linea{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.peticiones{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}.peticiones span{width:16px;height:16px;border-radius:3px;background:#4c9bd6;transition:background .3s}
+.peticiones span.ok{background:#5fc79a}.peticiones span.ko{background:#d9534f}.peticiones span.r{background:#e0b24f}
+pre.res{white-space:pre-wrap;word-break:break-all}
+
+.cn{border-left:4px solid #064475;background:rgba(6,68,117,.06);padding:12px 16px;border-radius:0 6px 6px 0;margin:12px 0;font-size:13.5px;line-height:1.65}
+.cn b{color:#064475}body[data-t="oscuro"] .cn b{color:#9ec9ea}
+.dosc{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.dosc{grid-template-columns:1fr}}
+.term{background:#0b1622;color:#d7e3ee;border-radius:8px;font:12px/1.55 ui-monospace,Consolas,monospace;overflow:hidden;border:1px solid #1d3247}
+.term .tb{background:#132436;padding:6px 10px;font-size:11px;color:#8aa3b8;display:flex;justify-content:space-between}
+.term .tc{padding:10px 12px;max-height:260px;overflow:auto;white-space:pre-wrap}
+.term .ok{color:#5fc79a}.term .ko{color:#ff7b72}.term .am{color:#e0b24f}.term .az{color:#79b8ff}.term .gr{color:#7d93a8}
+.term table{width:100%;border-collapse:collapse;font:inherit;color:inherit}.term th,.term td{padding:2px 8px;text-align:left;border:0;background:none}
+.term th{color:#8aa3b8;font-weight:500}.term tr.muerto td{color:#ff7b72;text-decoration:line-through}.term tr.rein td{color:#e0b24f}
+.term .mb{display:inline-block;height:8px;border-radius:4px;background:#5fc79a;vertical-align:middle;margin-right:6px}
+.sw{border:1px solid #49cc90;border-radius:6px;margin:14px 0;overflow:hidden}.sw.get{border-color:#61affe}
+.sw .cab{display:flex;gap:12px;align-items:center;padding:10px 14px;background:rgba(73,204,144,.1);cursor:pointer}
+.sw .met{background:#49cc90;color:#fff;font-weight:700;border-radius:3px;padding:4px 10px;font-size:13px}
+.sw .ruta{font:600 14px ui-monospace,Consolas,monospace}.sw .sum{font-size:13px;opacity:.8}
+.sw .cuerpo{padding:14px;border-top:1px solid rgba(73,204,144,.4)}
+.sw h5{margin:14px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;opacity:.75}
+.sw table td:first-child{font-family:ui-monospace,Consolas,monospace;font-weight:600}
+.cod{display:inline-block;min-width:42px;text-align:center;border-radius:3px;padding:2px 6px;font:700 12px ui-monospace,Consolas,monospace;color:#fff}
+.c2{background:#49cc90}.c4{background:#e0a33a}.c5{background:#f93e3e}
+.esc{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.quien{font-size:12.5px;margin:6px 0}.quien b{color:#064475}
+.anat{display:grid;grid-template-columns:minmax(260px,1fr) 1fr;gap:14px}@media(max-width:820px){.anat{grid-template-columns:1fr}}
+.anat .k{cursor:pointer;color:#79b8ff;text-decoration:underline dotted}.anat .k.on{background:#e0b24f;color:#1b1305}
+.form{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;align-items:center;font-size:13px}
+.form input{padding:7px 9px;border:1px solid #c9d6e2;border-radius:4px;font:inherit}
+.reg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:10px 0}
+.reg div{border:1px solid rgba(127,127,127,.3);border-radius:6px;padding:8px 10px;font-size:12px}.reg b{display:block;font-size:20px}
+input[type=range]{width:100%}
+.eco svg{width:100%;max-width:900px;display:block;margin:auto}.eco .n rect{fill:#fff;stroke:#064475;stroke-width:1.5;cursor:pointer}
+.eco .n.on rect{fill:#064475}.eco .n.on text{fill:#fff}.eco .n text{font:600 12px sans-serif;fill:#064475;pointer-events:none}
+.eco .ext rect{stroke-dasharray:4 3}.eco line{stroke:#7d93a8;stroke-width:1.4}.eco .lb{font:11px sans-serif;fill:#7d93a8}
+#ecoDet{min-height:120px}
+.pasos{counter-reset:p}.pasos li{list-style:none;margin:0 0 14px;padding-left:38px;position:relative}
+.pasos li::before{counter-increment:p;content:counter(p);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:#064475;color:#fff;
+ display:grid;place-items:center;font-weight:700;font-size:13px}
+.pasos code.cmd{display:block;background:#0b1622;color:#d7e3ee;padding:8px 10px;border-radius:5px;margin:6px 0;white-space:pre-wrap}
+details.faq{border:1px solid rgba(127,127,127,.3);border-radius:6px;margin:8px 0;padding:10px 14px}details.faq summary{cursor:pointer;font-weight:600}
+details.faq p{margin:8px 0 0;font-size:13.5px;line-height:1.65}
+.linea-t{position:relative;height:56px;margin:18px 0 6px}.linea-t .eje{position:absolute;top:26px;left:0;right:0;height:3px;background:rgba(127,127,127,.35)}
+.linea-t .hito{position:absolute;top:0;transform:translateX(-50%);font-size:11px;text-align:center;white-space:nowrap}
+.linea-t .hito i{display:block;width:12px;height:12px;border-radius:50%;margin:20px auto 4px;background:#064475}
+.linea-t .hito.kill i{background:#ff7b72}.linea-t .hito.ok i{background:#5fc79a}
+
+.estado{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:700}
+.estado.Cumple{background:rgba(95,199,154,.2);color:#1d7a52}.estado.Parcial{background:rgba(224,178,79,.25);color:#8a5d00}
+.galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}.galeria figure{margin:0}
+.galeria figcaption{font-size:12.5px;opacity:.8;margin-top:4px}.galeria img{cursor:zoom-in}
+.elem{display:grid;grid-template-columns:minmax(260px,1fr) 1.3fr;gap:16px;align-items:start;border-top:1px solid rgba(127,127,127,.25);padding:16px 0}
+@media(max-width:820px){.elem{grid-template-columns:1fr}}
+.temp{height:6px;border-radius:3px;background:rgba(127,127,127,.25);overflow:hidden;margin:6px 0}.temp div{height:100%;width:0;background:#064475}
+.err{color:#d9534f;font-size:12.5px;min-height:18px}.inpw{display:flex;flex-direction:column;gap:2px}
+.inpw input.mal{border-color:#d9534f}
+.demo-acc{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 10px}.pistaw{position:relative}.pistaw .tt{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;
+ transform:translateX(-50%);background:#0b1622;color:#fff;font-size:12px;padding:5px 9px;border-radius:6px;white-space:nowrap;z-index:2}
+.pistaw:hover .tt,.pistaw:focus-within .tt{display:block}.pistaw.cerr .tt{display:none!important}
+.accr{border:1px solid #c9d6e2;border-radius:10px;padding:12px 16px;background:#fff;font:600 13.5px inherit;cursor:pointer}
+body[data-t="oscuro"] .accr{background:#13202d;color:#d7e3ee}
+.modal{border:1px solid rgba(127,127,127,.35);border-radius:14px;padding:18px;max-width:440px;background:rgba(6,68,117,.04)}
+.barra{height:6px;border-radius:3px;background:rgba(127,127,127,.3)}.barra div{height:100%;background:#064475;border-radius:3px;transition:width .3s}
+.sus{display:grid;gap:8px}.sus .f{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;font-size:13px;border-bottom:1px dashed rgba(127,127,127,.3);padding:4px 0}
+.sus .op{display:flex;gap:4px}.sus .op label{width:30px;height:30px;border:1px solid #c9d6e2;border-radius:50%;display:grid;place-items:center;cursor:pointer;font-weight:700}
+.sus .op input{position:absolute;opacity:0}.sus .op input:checked+span{background:#064475;color:#fff}
+.sus .op label span{width:100%;height:100%;border-radius:50%;display:grid;place-items:center}
+.sus .op input:focus-visible+span{outline:2px solid #4c9bd6;outline-offset:2px}
+.aporte{font:12px ui-monospace,Consolas,monospace;opacity:.75;min-width:70px;text-align:right}
+.shot{cursor:zoom-in;transition:box-shadow .2s,transform .2s}.shot:hover,.shot:focus-visible{box-shadow:0 6px 22px rgba(6,68,117,.25);transform:translateY(-2px)}
+.shot:focus-visible{outline:3px solid #4c9bd6;outline-offset:2px}
+#visor{position:fixed;inset:0;z-index:100;background:rgba(5,14,24,.97);display:flex;flex-direction:column;animation:vEntra .18s ease-out}
+#visor[hidden]{display:none}@keyframes vEntra{from{opacity:0}to{opacity:1}}
+.vbarra{position:relative;z-index:3;background:#0b1622;border-bottom:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;color:#d7e3ee;font-size:13.5px}
+#vPie{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vctl{display:flex;align-items:center;gap:6px;flex-shrink:0}#vZoom{min-width:52px;text-align:center;font:12px ui-monospace,Consolas,monospace}
+#visor button{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;min-width:36px;height:36px;padding:0 10px;
+ font:600 15px inherit;cursor:pointer}#visor button:hover{background:rgba(255,255,255,.2)}#visor button:focus-visible{outline:2px solid #79b8ff;outline-offset:2px}
+#vEscena{flex:1;position:relative;overflow:hidden;display:grid;place-items:center;padding:8px 64px}
+#vImg{max-width:100%;max-height:calc(100vh - 120px);border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.5);transform-origin:center;user-select:none;
+ transition:transform .12s ease-out;touch-action:none}
+#visor .vnav{position:absolute;top:50%;transform:translateY(-50%);height:56px;min-width:44px;font-size:28px;z-index:2}#vAnt{left:12px}#vSig{right:12px}
+.vayuda{position:relative;z-index:3;background:#0b1622;text-align:center;color:#8aa3b8;font-size:12px;padding:8px}
+@media(prefers-reduced-motion:reduce){#visor,#vImg,.shot{animation:none;transition:none}}
+
+.panel{border:1px solid var(--g3);border-radius:14px;background:var(--pan);padding:18px 20px;margin:20px 0}
+.panel h3{margin:0 0 4px;color:var(--az);font-size:16px}.panel .sub{color:var(--g7);font-size:12.5px;margin:0 0 14px}
+.ctl{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:10px 0 14px}
+.ctl label{font-size:12.5px;color:var(--g7);display:flex;align-items:center;gap:8px}
+.ctl input[type=range]{accent-color:var(--az);width:180px}.ctl input[type=number]{font:inherit;width:120px;padding:5px 8px;border:1.5px solid var(--g3);border-radius:8px;background:var(--pan);color:var(--g9)}
+.kpi{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 14px}.kpi div{background:var(--az05);border-radius:10px;padding:8px 12px;font-size:12px;color:var(--g7)}
+.kpi b{display:block;font-size:20px;color:var(--az);font-variant-numeric:tabular-nums}
+.barras{display:flex;flex-direction:column;gap:5px}.fila-b{display:grid;grid-template-columns:minmax(120px,240px) 1fr 54px;gap:10px;align-items:center;font-size:12.5px}
+.fila-b .nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fila-b .nom small{color:var(--g7)}
+.fila-b .pista{height:12px;background:var(--az1);border-radius:6px;position:relative;overflow:hidden}
+.fila-b .pista i{position:absolute;inset:0 auto 0 0;background:var(--az6);border-radius:6px;transition:width .4s}
+.fila-b.sobre .pista i{background:var(--oro)}.fila-b .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.fila-b .pista .meta{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--rojo)}
+svg.disp{width:100%;height:auto;max-height:340px;background:var(--az05);border-radius:10px}svg.disp circle{transition:opacity .2s}
+svg.disp text{fill:var(--g7);font-size:10px}#dispInfo{min-height:20px;font-size:12.5px;color:var(--g9);margin-top:6px}
+.lab{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.lab .lado{border:1px dashed var(--g3);border-radius:12px;padding:14px}.lab .cod6{font:600 30px/1.2 Consolas,monospace;letter-spacing:.12em;color:var(--az);margin:8px 0}
+.lab .hist{font:12px Consolas,monospace;color:var(--g7);min-height:36px}.lab .ok{color:var(--verde);font-weight:600}.lab .no{color:var(--rojo);font-weight:600}
+table.exp{width:100%;border-collapse:collapse;font-size:12.5px}table.exp th,table.exp td{padding:7px 8px;border-bottom:1px solid var(--g3);text-align:left}
+table.exp th{cursor:pointer;color:#fff;background:var(--az);font-weight:600;user-select:none}table.exp td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.exp tr.paq{cursor:pointer}table.exp tr.paq:hover{background:var(--az05)}table.exp tr.cls td{color:var(--g7);background:var(--az05)}
+.mini{display:inline-block;width:90px;height:8px;background:var(--az1);border-radius:4px;vertical-align:middle;margin-right:6px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--verde)}.mini.bajo i{background:var(--oro)}
+.estado{font-weight:700}.estado.si{color:var(--verde)}.estado.no{color:var(--rojo)}
+
+section>img.shot{display:block;margin:18px auto;max-width:min(100%,1100px);border-radius:8px}
+.mapa{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.comp{font:inherit;text-align:left;border:1.5px solid var(--g3);background:var(--pan);border-radius:12px;padding:12px;cursor:pointer;color:var(--g9)}
+.comp b{display:block;font-size:13.5px}.comp small{color:var(--g7)}.comp .r{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px}
+.r.alto{background:var(--bb);color:var(--bt)}.r.medio{background:var(--wb);color:var(--wt)}.r.bajo{background:var(--okb);color:var(--okt)}
+.comp.on{border-color:var(--az);box-shadow:0 0 0 3px var(--az1)}#detComp{margin-top:14px;border-left:3px solid var(--oro);padding:4px 0 4px 14px;font-size:13px}
+.tl{display:grid;grid-template-columns:90px 1fr;gap:6px 10px;align-items:center;font-size:12px;margin-top:8px}
+.carril{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--az1)}.carril i{flex:1;min-width:1px}
+.c200{background:var(--verde)}.c503{background:var(--oro)}.c500{background:var(--rojo)}.c0{background:var(--g7)}.cotro{background:var(--az6)}
+.leyenda{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--g7);margin-top:8px}.leyenda span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.estadoCB{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:18px;padding:8px 16px;border-radius:12px}
+.estadoCB.CERRADO{background:var(--okb);color:var(--okt)}.estadoCB.ABIERTO{background:var(--bb);color:var(--bt)}.estadoCB.SEMIABIERTO{background:var(--wb);color:var(--wt)}
+.ventanaCB{display:flex;gap:4px;margin:12px 0}.ventanaCB i{width:22px;height:22px;border-radius:5px;background:var(--az1)}.ventanaCB i.ok{background:var(--verde)}.ventanaCB i.ko{background:var(--rojo)}
+#bitacoraCB{font:12px Consolas,monospace;color:var(--g7);max-height:140px;overflow:auto;background:var(--cod);border-radius:8px;padding:8px 10px}
+.eje{position:relative;height:56px;margin:18px 0 6px;border-bottom:2px solid var(--g3)}.eje .m{position:absolute;bottom:-7px;width:12px;height:12px;border-radius:50%;transform:translateX(-50%)}
+.eje .m.resp{background:var(--az6)}.eje .m.des{background:var(--rojo);width:16px;height:16px;bottom:-9px}.eje .perdido{position:absolute;bottom:0;height:20px;background:var(--bb);border:1px dashed var(--rojo)}
+.pasos{counter-reset:p;list-style:none;padding:0;margin:10px 0}.pasos li{counter-increment:p;position:relative;padding:8px 0 8px 40px;border-bottom:1px solid var(--g3);font-size:13.5px}
+.pasos li::before{content:counter(p);position:absolute;left:0;top:7px;width:26px;height:26px;border-radius:50%;background:var(--az);color:#fff;font-weight:700;display:grid;place-items:center;font-size:12px}
+.pasos li:nth-child(-n+3)::before{background:var(--oro);color:#1f2933}
+.barraT{display:flex;height:34px;border-radius:8px;overflow:hidden;margin:12px 0;font-size:11.5px;color:#fff;font-weight:600}.barraT div{display:grid;place-items:center;white-space:nowrap;overflow:hidden}
+
+.linea{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.hito{font:inherit;text-align:left;border:1.5px solid var(--g3);background:var(--pan);border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--g9)}
+.hito b{display:block;color:var(--az)}.hito small{color:var(--g7)}.hito.on{border-color:var(--az);box-shadow:0 0 0 3px var(--az1)}
+.est{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;margin-top:6px}
+.est.v{background:var(--okb);color:var(--okt)}.est.e{background:var(--wb);color:var(--wt)}.est.r{background:var(--bb);color:var(--bt)}
+#detSem{margin-top:14px;border-left:3px solid var(--oro);padding:4px 0 4px 14px;font-size:13.5px}
+.iso{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.iso div{border:1px solid var(--g3);border-radius:12px;padding:14px;background:var(--pan)}
+.iso b{display:block;font-size:26px;color:var(--az);font-variant-numeric:tabular-nums}.iso .at{font-weight:700;font-size:13px;color:var(--g9)}.iso small{display:block;color:var(--g7);margin-top:4px;font-size:12px}
+.iso .media b{color:var(--wt)}.run label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--g3);font-size:13.5px;cursor:pointer}
+.run input{margin-top:3px;accent-color:var(--az)}.run label:has(:checked){color:var(--g7);text-decoration:line-through}
+input.buscar{font:inherit;padding:7px 10px;border:1.5px solid var(--g3);border-radius:8px;background:var(--pan);color:var(--g9);min-width:240px}
+</style></head><body>
+<header class="top"><div class="tit"><h1>Recapitulación y Go-Live · Ayni Bank</h1><span class="s">Sesiones 33 y 34 · ISO/IEC 25010 · 19 de noviembre de 2026</span>
+<span class="acc"><button class="bt" id="tema">Tema oscuro</button></span></div><nav class="tabs"><button class="tab on" data-v="pan">Panorama</button><button class="tab" data-v="fund">1 · Fundamentos</button><button class="tab" data-v="riesgos">2 · Riesgos</button><button class="tab" data-v="iso">3 · ISO 25010</button><button class="tab" data-v="golive">4 · Go-Live</button><button class="tab" data-v="deuda">5 · Deuda y lecciones</button><button class="tab" data-v="tra">Trazabilidad</button></nav></header>
+<main><section class="v on" id="pan"><h2>Recapitulación: fundamentos, calidad y entrega</h2>
+<p class="intro">Talleres de las sesiones 33 (auditoría de fundamentos) y 34 (Go-Live final). Se revisa si lo decidido entre las
+semanas 1 y 6 sigue en pie y se demuestra cada atributo de la ISO/IEC 25010 con un número medido. Datos del 19 de noviembre de 2026.</p>
+<div class="cifras"><div class="cif"><b>39</b><span>decisiones de arquitectura registradas; solo 1 reemplazada (la infraestructura, por AWS)</span></div><div class="cif"><b>4 de 16</b><span>riesgos previstos que se materializaron, todos con plan de mitigación</span></div><div class="cif"><b>8 de 8</b><span>atributos de la ISO 25010 con una métrica medida</span></div><div class="cif"><b>32,0 ms</b><span>P95 de la prueba de humo de esta semana, 2640 peticiones</span></div></div><h3>Los encargos</h3><p class="intro">Pulsa un encargo para ir a su apartado.</p><div class="encargos"><button class="encargo" data-ir="fund"><span class="en">1</span><span class="et">¿La arquitectura sigue vigente?<span class="ses">Sesión 33</span></span><span class="ed">El hilo conductor de S1 a S6 y los 39 ADR.</span></button><button class="encargo" data-ir="riesgos"><span class="en">2</span><span class="et">Los riesgos, ocho semanas después<span class="ses">Sesión 33</span></span><span class="ed">Lo previsto frente a lo que pasó.</span></button><button class="encargo" data-ir="iso"><span class="en">3</span><span class="et">Una métrica por atributo ISO<span class="ses">Sesión 34</span></span><span class="ed">Los ocho atributos con su número medido.</span></button><button class="encargo" data-ir="golive"><span class="en">4</span><span class="et">Checklist y Go-Live<span class="ses">Sesión 34</span></span><span class="ed">Las cuatro preguntas, la prueba de humo y el plan de la release.</span></button><button class="encargo" data-ir="deuda"><span class="en">5</span><span class="et">Deuda técnica y lecciones<span class="ses">Sesión 34</span></span><span class="ed">Lo que queda y lo aprendido.</span></button></div>
+<div class="nota w"><b>Lo que se declara abiertamente.</b><ul class="l"><li>Producción estaba apagada al preparar este informe: el
+encendido automático aún no está activado. La prueba de humo de esta semana se hizo sobre el stack local; la del ambiente final es el
+paso 7 del plan de la release.</li><li>Producción corre la versión 2.0.0 (29-oct); lo construido en noviembre está en develop y sale con la release 2.1.0.</li></ul></div></section><section class="v" id="fund"><h2>1 · ¿La arquitectura elegida en S3 sigue vigente? (sesión 33)</h2>
+<p class="intro">El hilo conductor: el front-end se apoya en el diseño, que se apoya en la infraestructura. Pulsa cada etapa para ver
+qué se decidió y en qué quedó.</p>
+<div class="panel"><div class="linea"><button class="hito on" data-s="0"><b>S1–S2</b><small>Análisis y gestión ágil</small><br><span class="est v">Vigente</span></button><button class="hito" data-s="1"><b>S3</b><small>Infraestructura y DevOps</small><br><span class="est e">Evolucionó</span></button><button class="hito" data-s="2"><b>S4</b><small>UX/UI y prototipado</small><br><span class="est v">Vigente</span></button><button class="hito" data-s="3"><b>S5</b><small>Gestión de riesgos</small><br><span class="est v">Vigente</span></button><button class="hito" data-s="4"><b>S6</b><small>Front-end avanzado</small><br><span class="est v">Vigente</span></button><button class="hito" data-s="5"><b>Arquitectura</b><small>Microservicios hexagonales</small><br><span class="est v">Vigente y probada</span></button></div><div id="detSem" aria-live="polite"></div></div>
+<h3>Las 39 decisiones de arquitectura</h3>
+<div class="panel"><div class="ctl"><input class="buscar" id="buscarAdr" type="search" placeholder="Buscar: outbox, kyc, aws…" aria-label="Buscar en los ADR">
+<span id="cuentaAdr" class="sub" aria-live="polite"></span></div><table class="exp"><thead><tr><th>ADR</th><th>Decisión</th><th>Estado</th></tr></thead><tbody id="cuerpoAdr"></tbody></table></div>
+<div class="cn"><b>La respuesta.</b> Sí. Lo de fondo —microservicios por bounded context, hexagonal verificada con ArchUnit, outbox y saldo derivado de asientos— sigue vigente y además se puso a prueba en la semana 16. Lo único que cambió fue dónde corre: la infraestructura híbrida de Oracle y la Raspberry Pi se reemplazó por AWS cuando Oracle redujo su capa gratuita.</div>
+<h3>El backlog</h3><table><tr><th>Historia</th><th>Qué es</th><th>Estado en Jira</th><th>Situación real</th></tr><tr><td>HU-12</td><td>Cuenta en dólares y conversión</td><td>Por hacer</td><td>La conversión ya existe en el backend; falta la pantalla.</td></tr><tr><td>HU-14</td><td>Tiempo de respuesta bajo carga</td><td>Por hacer</td><td>Medido en las semanas 11 y 14; falta cerrar sus subtareas.</td></tr><tr><td>HU-15</td><td>Pista de auditoría inalterable</td><td>En curso</td><td>Inalterable desde V14; quedan Envers y cuatro ojos.</td></tr><tr><td>HU-16</td><td>Disponibilidad y recuperación</td><td>Por hacer</td><td>Medido en la semana 16; falta la ventana de servicio y la sonda externa.</td></tr><tr><td>HU-17</td><td>Accesibilidad y aprendizaje</td><td>Por hacer</td><td>AC-01/02/03 corregidos en noviembre; falta cerrar sus subtareas.</td></tr></table>
+<p class="intro">Las otras 17 historias están en Listo.</p></section><section class="v" id="riesgos"><h2>2 · Los riesgos, ocho semanas después (sesión 33)</h2>
+<p class="intro">La matriz de la semana 5 previó 16 riesgos. Aquí, los más relevantes frente a lo que de verdad pasó.</p>
+<div class="panel"><div class="ctl"><span><button class="bt on" data-rf="todos">Todos</button><button class="bt" data-rf="Se materializó">Se materializó</button><button class="bt" data-rf="Mitigado">Mitigado</button><button class="bt" data-rf="No ocurrió">No ocurrió</button></span></div><table class="exp"><thead><tr><th>ID</th><th>Riesgo previsto</th><th>Qué pasó</th><th>Cómo se manejó</th></tr></thead>
+<tbody id="cuerpoRiesgos"></tbody></table></div>
+<div class="cn"><b>Lo que enseña.</b> Los cuatro riesgos que se materializaron tenían plan, y el plan funcionó: la migración a AWS, la redistribución de tareas, la reducción del alcance y la migración de dependencias. Un riesgo que no se previó y sí apareció: la red de la CI (Maven Central) fallando en días de entrega.</div></section><section class="v" id="iso"><h2>3 · Una métrica crítica por cada atributo ISO 25010 (sesión 34)</h2>
+<p class="intro">El taller pide demostrar una métrica crítica de cada atributo. Cada número es una medición propia; la fuente está en Trazabilidad.</p>
+<div class="iso"><div class="media"><span class="at">Adecuación funcional</span><b>17 de 22</b>historias en Listo en Jira<small>Semana 10: 1 074 pruebas, 0 fallos; 13 de 14 HU de la v1</small></div><div class="ok"><span class="at">Eficiencia de desempeño</span><b>32,0 ms</b>P95 de la prueba de humo de esta semana (k6, 5 usuarios)<small>Semana 14: P95 del historial de 185 a 36 ms</small></div><div class="ok"><span class="at">Compatibilidad</span><b>35</b>operaciones en 3 contratos OpenAPI vivos<small>Semana 11: apagado limpio por SIGTERM y menos del 50 % del techo de memoria</small></div><div class="ok"><span class="at">Usabilidad</span><b>32 de 32</b>tareas completadas por 4 personas reales<small>Satisfacción 5,0 en escritorio y 3,75 en móvil (escala 1–5); 0 violaciones WCAG</small></div><div class="ok"><span class="at">Fiabilidad</span><b>26,78 s</b>MTTR medido: un servicio caído vuelve solo<small>Semana 16: RPO 0 y 874 ms de conmutación en el laboratorio</small></div><div class="ok"><span class="at">Seguridad</span><b>0</b>vulnerabilidades altas o críticas sin justificar (Trivy, sin excepciones)<small>Pista de auditoría inalterable, 2FA en cada operación, escaneo de secretos</small></div><div class="ok"><span class="at">Mantenibilidad</span><b>0</b>code smells en 14 871 líneas (SonarQube)<small>Semana 15: cobertura de identity 94,5 %; cognitiva de 14 a 7</small></div><div class="ok"><span class="at">Flexibilidad</span><b>0</b>imágenes reconstruidas para encender una optimización<small>Semana 14: dos gateways con la misma imagen tras nginx</small></div></div>
+<h3>Verificación y validación</h3><table><tr><th></th><th>Cómo lo hicimos</th></tr><tr><td>Verificación: ¿lo construimos bien?</td><td>Pruebas unitarias, de arquitectura (ArchUnit), de aceptación (Cucumber), e2e con Playwright, SonarCloud, Trivy y revisión de cada PR por otra persona.</td></tr><tr><td>Validación: ¿construimos lo correcto?</td><td>Revisión con el Product Owner en cada sprint, APF con el docente y pruebas de usabilidad con 4 personas reales en escritorio y celular.</td></tr></table></section><section class="v" id="golive"><h2>4 · Checklist final y Go-Live (sesión 34)</h2>
+<table><tr><th>Atributo</th><th>Pregunta del taller</th><th>Respuesta</th><th>Evidencia</th></tr><tr><td>Funcionalidad</td><td>¿Todo el backlog está operativo?</td><td>En parte</td><td>17 de 22 historias en Listo. Las 5 abiertas son 1 funcional (HU-12) y 4 no funcionales con mucho medido.</td></tr><tr><td>Seguridad</td><td>¿Se auditaron los accesos?</td><td>Sí</td><td>Pista de auditoría de solo inserción (V14: REVOKE + trigger), con IP, agente, recurso y resultado; los accesos a movimientos ajenos quedan registrados.</td></tr><tr><td>Performance</td><td>¿Se hicieron pruebas de carga?</td><td>Sí</td><td>k6 en las semanas 11, 14 y en esta: P95 de 36 ms en el historial y 0 % de errores, también con una instancia caída.</td></tr><tr><td>Resiliencia</td><td>¿Se probó la recuperación tras un fallo?</td><td>Sí, en local</td><td>Caos y restauración medidos en la semana 16. Falta ensayarlo en AWS.</td></tr></table>
+<h3>Prueba de humo posterior al despliegue</h3>
+<p class="intro">La prueba de humo de k6 (5 usuarios durante 2 minutos sobre cuenta, movimientos, historial y rendimiento), en el stack local de esta semana.</p><table><tr><th>Métrica</th><th>Valor</th></tr><tr><td>Peticiones</td><td>2640</td></tr><tr><td>Fallidas</td><td>0 %</td></tr><tr><td>P95</td><td>32,0 ms</td></tr><tr><td>Mediana</td><td>5,7 ms</td></tr><tr><td>Umbral</td><td>P95 &lt; 300 ms en cada consulta</td></tr></table>
+<h3>Plan del Go-Live: la release 2.1.0</h3>
+<p class="intro">Los pasos para llevar lo de noviembre a producción. Marca los que se cumplan: tu navegador recuerda el avance.</p>
+<div class="panel run"><label><input type="checkbox" data-paso="0"> Congelar develop y abrir release/2.1.0 con el CHANGELOG generado de los commits</label><label><input type="checkbox" data-paso="1"> CI completa en verde en la rama de release (pruebas, Sonar, Trivy, escaneo de secretos)</label><label><input type="checkbox" data-paso="2"> Decidir el rol de migraciones separado del de la aplicación (pendiente desde V14)</label><label><input type="checkbox" data-paso="3"> Encender la instancia de AWS y comprobar el snapshot de RDS del día</label><label><input type="checkbox" data-paso="4"> Fusionar a main y etiquetar v2.1.0: el CD construye y despliega las imágenes</label><label><input type="checkbox" data-paso="5"> Verificar que Flyway aplicó V13, V14 y V15 en RDS</label><label><input type="checkbox" data-paso="6"> Prueba de humo pública: portada, ingreso y /actuator/health por el dominio</label><label><input type="checkbox" data-paso="7"> Recorrido e2e de nube (sin datos reales) y versión 2.1.0 visible en la web</label><label><input type="checkbox" data-paso="8"> Vigilar 24 h en Grafana y CloudWatch: tasa de error, P95 y memoria</label><label><input type="checkbox" data-paso="9"> Registrar el despliegue y cerrar la release en Jira</label><p class="sub" id="avanceRun" style="margin-top:10px" aria-live="polite"></p></div></section><section class="v" id="deuda"><h2>5 · Deuda técnica y lecciones aprendidas (sesión 34)</h2>
+<table><tr><th>Área</th><th>Deuda pendiente</th></tr><tr><td>Infraestructura</td><td>Producción en una sola EC2 y RDS sin Multi-AZ (decisión de costo).</td></tr><tr><td>Infraestructura</td><td>Encendido automático de las 16:00 sin activar: hoy la instancia solo se apaga sola.</td></tr><tr><td>Datos</td><td>Rol de migraciones separado del de la aplicación; retención de respaldos de 1 día; restauración en AWS sin ensayar.</td></tr><tr><td>Resiliencia</td><td>Con la base caída, responder 503 «reintenta» en ~3 s en vez de colgarse (medido en la semana 16).</td></tr><tr><td>Funcional</td><td>Pantalla de la cuenta en dólares (HU-12); correo con la constancia del libro de reclamaciones; feriados en el plazo de respuesta.</td></tr><tr><td>Interfaz</td><td>Ingreso con biometría y SMS como segundo factor, mostrados pero sin construir.</td></tr><tr><td>Entrega</td><td>Producción sigue en v2.0.0 (29-oct): todo lo de noviembre espera la release 2.1.0.</td></tr></table>
+<h3>Lecciones aprendidas</h3><table><tr><th>Lección</th><th>Por qué</th></tr><tr><td>Medir antes de afirmar</td><td>Cada vez que se midió (P95, MTTR, restauración) apareció algo que el diseño no había previsto: el historial lento, las peticiones colgadas con la base caída.</td></tr><tr><td>Las excepciones de seguridad caducan</td><td>Renovar excepciones de Trivy una y otra vez costó más que migrar a Spring Boot 4 de una vez.</td></tr><tr><td>La CI también falla por la red</td><td>Maven Central devolvió 429 varias veces: relanzar solo los jobs fallidos, nunca aprobar con la CI en rojo.</td></tr><tr><td>Un backup sin restaurar no es un backup</td><td>El simulacro restauró en una base nueva y comprobó la partida doble; es la única forma de saber que el respaldo sirve.</td></tr><tr><td>La accesibilidad desde el inicio es barata</td><td>axe en cada pantalla desde el Sprint 2 dejó pocos hallazgos para el final; los que hubo los encontraron personas reales.</td></tr></table>
+<h3>Mantenimiento después de la entrega</h3>
+<table><tr><th>Frecuencia</th><th>Qué</th></tr><tr><td>En cada PR</td><td>CI completa: pruebas, Sonar, Trivy y escaneo de secretos</td></tr><tr><td>Semanal</td><td>Revisar las alertas de Dependabot y las de CloudWatch</td></tr><tr><td>Mensual</td><td>Ensayo de restauración del último snapshot y consulta de descuadres</td></tr><tr><td>Trimestral</td><td>Revisión de la matriz de riesgos y de los ADR</td></tr></table></section><section class="v" id="tra"><h2>Trazabilidad</h2><table><tr><th>Qué</th><th>Dónde</th></tr><tr><td>Adecuación funcional</td><td>Jira (tablero 67) y Semana 10/entregables</td></tr><tr><td>Desempeño</td><td>Semana 14/evidencias y Semana 17/evidencias/humo-golive.json</td></tr><tr><td>Compatibilidad</td><td>Semana 11/entregables</td></tr><tr><td>Usabilidad</td><td>Pruebas de Software/Semana 16/APF3 y Semana 12/entregables</td></tr><tr><td>Fiabilidad</td><td>Semana 16/evidencias (caos.json, respaldo.json, conmutacion.txt)</td></tr><tr><td>Seguridad</td><td>ayni-bank: CI (Trivy, Gitleaks), migración V14</td></tr><tr><td>Mantenibilidad</td><td>Semana 15/evidencias (sonar-cifras.json, jacoco)</td></tr><tr><td>Flexibilidad</td><td>Semana 14/evidencias/escalado</td></tr><tr><td>Arquitectura</td><td>ayni-bank/docs/arquitectura/adr (39 ADR)</td></tr><tr><td>Riesgos</td><td>Semana 05/Matriz de Gestión de Riesgos - Ayni Bank v2.docx</td></tr></table></section></main><footer>Ayni Bank · Curso Integrador II: Software · Métricas de las semanas 10 a 17</footer><script>window.SEMANAS=[["S1–S2", "Análisis y gestión ágil", "Backlog de 17 HU en 7 épicas, Scrum con sprints de dos semanas y Jira.", "Vigente", "22 historias en Jira (17 en Listo); sprints 0 a 7 cerrados en orden; reparto equitativo auditado en el APF3."], ["S3", "Infraestructura y DevOps", "GitFlow, Docker y CI/CD; infraestructura híbrida ARM64 (Oracle Cloud + Raspberry Pi 5).", "Evolucionó", "GitFlow, Docker y CI siguen. La infraestructura cambió: Oracle redujo su capa gratuita y producción pasó a AWS con despliegue continuo (ADR-0026 reemplaza a ADR-0005)."], ["S4", "UX/UI y prototipado", "Wireframes y mockups en pen.dev, validados con el cliente.", "Vigente", "La web sigue el diseño aprobado; en noviembre se completaron las pantallas que faltaban y se validó con 4 personas reales."], ["S5", "Gestión de riesgos", "Matriz de 16 riesgos con probabilidad, impacto y plan de mitigación.", "Vigente", "Se materializaron 4 (R-03, R-06, R-10, R-16) y los cuatro tenían plan; el resto se mitigó por diseño. Ver la pestaña de riesgos."], ["S6", "Front-end avanzado", "Atomic Design, separación de responsabilidades, mobile-first y accesibilidad.", "Vigente", "Componentes reutilizables, lógica en lib/ separada de la vista y WCAG 2.1 AA verificado con axe en cada pantalla."], ["Arquitectura", "Microservicios hexagonales", "5 microservicios por bounded context, hexagonal verificada con ArchUnit, outbox y saldo derivado de asientos.", "Vigente y probada", "Las decisiones de fondo resistieron las pruebas: el outbox no perdió eventos con RabbitMQ caído y la restauración tuvo 0 descuadres de partida doble (semana 16)."]];window.ADRS=[["0001", "ADR-0001 · Microservicios por bounded context, no por entidad", "Vigente"], ["0002", "ADR-0002 · Arquitectura hexagonal verificada por ArchUnit", "Vigente"], ["0003", "ADR-0003 · Patrón Transactional Outbox para eventos de dominio", "Vigente"], ["0004", "ADR-0004 · Proyección local en lugar de claves foráneas entre schemas", "Vigente"], ["0005", "Raspberry Pi 5 y Oracle Cloud", "Reemplazado por ADR-0026"], ["0006", "ADR-0006 · Activación escalonada de las puertas de calidad", "Vigente"], ["0007", "ADR-0007 · pen.dev como herramienta de prototipado de interfaces", "Vigente"], ["0008", "ADR-0008 · Respuesta indistinguible en el registro", "Vigente"], ["0009", "ADR-0009 · La identidad se declara antes del OCR y se contrasta después", "Vigente"], ["0010", "ADR-0010 · Segundo factor TOTP y sesión con tokens rotativos", "Vigente"], ["0011", "se deriva de los asientos", "Vigente"], ["0012", "ADR-0012 · Detección de que la imagen es un DNI por geometría, no por clasificador entrenado", "Vigente"], ["0013", "ADR-0013 · Validación de nitidez, reflejos y encuadre con métricas clásicas de OpenCV", "Vigente"], ["0014", "ADR-0014 · `opencv-contrib-python` en vez de `opencv-python-headless`", "Vigente"], ["0015", "leer el MRZ del reverso primero, con fallback a heurísticas del anverso", "Vigente"], ["0016", "ADR-0016 · El \"dígito verificador del DNI\" reutiliza el checksum del MRZ", "Vigente"], ["0017", "ADR-0017 · URL pre-firmada de subida con el SDK Java de MinIO", "Vigente"], ["0018", "ADR-0018 · Cálculo del hash SHA-256 de documentos KYC en ambos lados", "Vigente"], ["0019", "ADR-0019 · La tabla `documento_kyc` (una fila por documento) resuelve el gap de anverso/reverso", "Vigente"], ["0020", "ADR-0020 · Resiliencia de la llamada a kyc-service (Retry + CircuitBreaker)", "Vigente"], ["0021", "ADR-0021 · Límite de tres intentos y derivación a revisión manual", "Vigente"], ["0022", "ADR-0022 · Captura de DNI con guía visual de encuadre", "Vigente"], ["0023", "ADR-0023 · Carga de DNI desde archivo como alternativa a la cámara", "Vigente"], ["0024", "solo 2 de 5 escenarios", "Vigente"], ["0025", "ADR-0025 · Segundo factor a elección y verificación del contacto inicial (HU-22)", "Vigente"], ["0026", "ADR-0026 · Producción en AWS con despliegue continuo desde `main`", "Vigente"], ["0027", "ADR-0027 · Validación del JWT en el gateway e identidad por cabecera", "Vigente"], ["0028", "ADR-0028 · Verificación síncrona del DNI por lado y confirmación del titular", "Vigente"], ["0029", "cuenta de compensación interbancaria", "Vigente"], ["0030", "ADR-0030 · Recuperación de la contraseña sin oráculos", "Vigente"], ["0031", "ADR-0031 · Confirmación de transferencias con el segundo factor", "Vigente"], ["0032", "ADR-0032 · Devengo diario y capitalización mensual de intereses", "Vigente"], ["0033", "ADR-0033 · Documentación OpenAPI viva, solo fuera de producción", "Vigente"], ["0034", "límites de recursos, apagado ordenado y timeouts", "Vigente"], ["0035", "ADR-0035 · Límite de tasa en el gateway con Redis", "Vigente"], ["0036", "ADR-0036 · Particionado mensual de `core.asiento`, retención y purga", "Vigente"], ["0037", "dos niveles de RPO", "Vigente"], ["0038", "ADR-0038 · Toda consulta de la cuenta exige sesión, también al terminar el registro", "Vigente"], ["0039", "ADR-0039 · Migración a Spring Boot 4.0 y Spring Framework 7", "Vigente"]];window.RIESGOS=[["R-01", "Suplantación en el onboarding", "Mitigado", "KYC con OCR, prueba de vida, cotejo facial y revisión manual; todo auditado."], ["R-02", "OCR o cotejo poco precisos", "Mitigado", "Flujo de revisión manual por un operador desde el Sprint 2 (ADR-0021)."], ["R-03", "Alcance mayor que la capacidad", "Se materializó", "Productos fuera del alcance como páginas con simulador referencial; HU-12 aún abierta."], ["R-05", "Integridad contable con concurrencia", "Mitigado", "Partida doble, saldo derivado, idempotencia y prueba de concurrencia; 0 descuadres al restaurar."], ["R-06", "Carga académica del equipo", "Se materializó", "El SM tomó y redistribuyó tareas en los sprints 5 a 7; el reparto se documentó en Jira."], ["R-07", "Arquitectura distribuida muy compleja", "No ocurrió", "Los 5 servicios se mantuvieron; no hizo falta consolidarlos."], ["R-08", "Filtración de secretos", "No ocurrió", "Escaneo de secretos en cada PR y secretos solo en Secrets Manager."], ["R-10", "Oracle Cloud cambia su capa gratuita", "Se materializó", "Oracle la redujo en junio; producción pasó a AWS (ADR-0026)."], ["R-12", "SUNAT o BCRP no responde", "Mitigado", "Tipo de cambio cacheado a diario y operación en soles si falla (AdaptadorBcrp)."], ["R-15", "Proveedor de correo gratuito", "Mitigado", "Envío por SES con conmutación por variable de entorno y bitácora de respaldo."], ["R-16", "Vulnerabilidades en dependencias", "Se materializó", "CVE en Spring 6.2 y Next.js: migración a Spring Boot 4 (ADR-0039) y Trivy sin excepciones."]];</script><script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function ir(id){$$('.tab').forEach(t=>t.classList.toggle('on',t.dataset.v===id));$$('.v').forEach(v=>v.classList.toggle('on',v.id===id));scrollTo({top:0});try{localStorage.setItem('s17-tab',id)}catch(e){}}
+$$('.tab').forEach(t=>t.onclick=()=>ir(t.dataset.v));$$('.encargo').forEach(b=>b.onclick=()=>ir(b.dataset.ir));
+$('#tema').onclick=()=>{const o=document.body.dataset.t==='oscuro';document.body.dataset.t=o?'':'oscuro';$('#tema').textContent=o?'Tema oscuro':'Tema claro'};
+function sem(i){const s=SEMANAS[i];$$('.hito').forEach((b,k)=>b.classList.toggle('on',k===i));$('#detSem').innerHTML=`<b>Qué se decidió:</b> ${s[2]}<br><b>En qué quedó (${s[3]}):</b> ${s[4]}`}
+$$('.hito').forEach((b,i)=>b.onclick=()=>sem(i));sem(0);
+function adr(){const q=$('#buscarAdr').value.trim().toLowerCase(),l=ADRS.filter(a=>!q||(a[0]+' '+a[1]+' '+a[2]).toLowerCase().includes(q));
+ $('#cuentaAdr').textContent=`${l.length} de ${ADRS.length}`;$('#cuerpoAdr').innerHTML=l.map(a=>`<tr><td>${a[0]}</td><td>${a[1]}</td><td class="estado ${a[2]==='Vigente'?'si':'no'}">${a[2]}</td></tr>`).join('')}
+$('#buscarAdr').oninput=adr;adr();
+let rf='todos';function riesgos(){$('#cuerpoRiesgos').innerHTML=RIESGOS.filter(r=>rf==='todos'||r[2]===rf).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="estado ${r[2]==='Se materializó'?'no':'si'}">${r[2]}</td><td>${r[3]}</td></tr>`).join('')}
+$$('[data-rf]').forEach(b=>b.onclick=()=>{rf=b.dataset.rf;$$('[data-rf]').forEach(x=>x.classList.toggle('on',x===b));riesgos()});riesgos();
+function run(){const c=$$('[data-paso]'),n=c.filter(x=>x.checked).length;$('#avanceRun').textContent=`${n} de ${c.length} pasos cumplidos`;try{localStorage.setItem('s17-run',JSON.stringify(c.map(x=>x.checked)))}catch(e){}}
+try{const g=JSON.parse(localStorage.getItem('s17-run')||'[]');$$('[data-paso]').forEach((x,i)=>x.checked=!!g[i])}catch(e){}
+$$('[data-paso]').forEach(x=>x.onchange=run);run();
+try{const t=localStorage.getItem('s17-tab');if(t&&document.getElementById(t))ir(t)}catch(e){}
+</script><a href="../" style="position:fixed;left:16px;bottom:16px;z-index:2147483647;font:500 13px/1 ui-monospace,Consolas,monospace;background:#031321;color:#d6b76d;padding:10px 14px;border-radius:999px;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.35);border:1px solid #c59e41">← Bitácora Ayni</a></body></html>

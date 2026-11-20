@@ -351,5 +351,18 @@
     "HTML": "semana-16/confiabilidad-y-recuperabilidad.html"
    }
   }
+ ],
+ "recapitulacion-y-go-live": [
+  {
+   "v": 1,
+   "clave": "semana-17/recapitulacion-y-go-live.html",
+   "semana": "17",
+   "fecha": "2026-11-19",
+   "nota": "Primera versión publicada.",
+   "huella": "ea99595c0ceb8901",
+   "archivos": {
+    "HTML": "semana-17/recapitulacion-y-go-live.html"
+   }
+  }
  ]
 }
