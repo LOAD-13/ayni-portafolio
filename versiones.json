@@ -338,5 +338,18 @@
     "HTML": "semana-15/jacoco-identity/index.html"
    }
   }
+ ],
+ "confiabilidad-y-recuperabilidad": [
+  {
+   "v": 1,
+   "clave": "semana-16/confiabilidad-y-recuperabilidad.html",
+   "semana": "16",
+   "fecha": "2026-11-19",
+   "nota": "Primera versión publicada.",
+   "huella": "fe2450e0d5752b66",
+   "archivos": {
+    "HTML": "semana-16/confiabilidad-y-recuperabilidad.html"
+   }
+  }
  ]
 }

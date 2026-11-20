@@ -100,6 +100,13 @@ CATALOGO = [
          "El informe HTML original de JaCoCo: 604 pruebas, 94.5 % de líneas, cada clase con sus líneas coloreadas.",
          "Abrir un paquete y ver qué líneas quedan sin cubrir."),
     ]),
+    ("16", "noviembre", "Confiabilidad y recuperabilidad", [
+        ("Entregable", "Confiabilidad y recuperabilidad", "Semana 16/entregables/confiabilidad-y-recuperabilidad.html",
+         "semana-16/confiabilidad-y-recuperabilidad.html", "Caos medido en el stack local (un servicio vuelve solo en 26,8 s, "
+         "RabbitMQ caído sin perder eventos), conmutación de PostgreSQL con RPO 0 en 874 ms, circuit breakers y un DRP con "
+         "simulacro de restauración verificado por partida doble.",
+         "Reproducir cada caída, abrir el circuit breaker y mover la hora del desastre para ver el RPO."),
+    ]),
 ]
 
 # Piezas HTML que son versiones sucesivas de un mismo entregable: comparten identificador y forman un historial.
