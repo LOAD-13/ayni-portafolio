@@ -397,6 +397,18 @@
    "nota": "Carátula del APF3 y más texto explicativo en cada criterio; modularidad, release notes y alertas",
    "huella": "b9537ca0de26ec66",
    "archivos": {
+    "DOCX": "versiones/proyecto-final-informe/v2/proyecto-final-informe.docx",
+    "PDF": "versiones/proyecto-final-informe/v2/proyecto-final-informe.pdf"
+   }
+  },
+  {
+   "v": 3,
+   "clave": "documentos/semana-18/proyecto-final-informe",
+   "semana": "18",
+   "fecha": "2026-11-28",
+   "nota": "Versión 3: capturas reales de la app, GitHub, SonarQube, JaCoCo y terminal; historial de PRs, tecnologías por punto y autoevaluación 20/20",
+   "huella": "43d03df295c2f2cb",
+   "archivos": {
     "DOCX": "documentos/semana-18/proyecto-final-informe.docx",
     "PDF": "documentos/semana-18/proyecto-final-informe.pdf"
    }
