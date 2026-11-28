@@ -385,6 +385,18 @@
    "nota": "Primera versión publicada.",
    "huella": "faf25e64b30d2bbc",
    "archivos": {
+    "DOCX": "versiones/proyecto-final-informe/v1/proyecto-final-informe.docx",
+    "PDF": "versiones/proyecto-final-informe/v1/proyecto-final-informe.pdf"
+   }
+  },
+  {
+   "v": 2,
+   "clave": "documentos/semana-18/proyecto-final-informe",
+   "semana": "18",
+   "fecha": "2026-11-28",
+   "nota": "Carátula del APF3 y más texto explicativo en cada criterio; modularidad, release notes y alertas",
+   "huella": "b9537ca0de26ec66",
+   "archivos": {
     "DOCX": "documentos/semana-18/proyecto-final-informe.docx",
     "PDF": "documentos/semana-18/proyecto-final-informe.pdf"
    }
