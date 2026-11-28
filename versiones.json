@@ -375,5 +375,19 @@
     "HTML": "semana-17/recapitulacion-y-go-live.html"
    }
   }
+ ],
+ "proyecto-final-informe": [
+  {
+   "v": 1,
+   "clave": "documentos/semana-18/proyecto-final-informe",
+   "semana": "18",
+   "fecha": "2026-11-28",
+   "nota": "Primera versión publicada.",
+   "huella": "faf25e64b30d2bbc",
+   "archivos": {
+    "DOCX": "documentos/semana-18/proyecto-final-informe.docx",
+    "PDF": "documentos/semana-18/proyecto-final-informe.pdf"
+   }
+  }
  ]
 }

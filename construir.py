@@ -113,6 +113,7 @@ CATALOGO = [
          "ocurrido, una métrica medida por cada atributo ISO 25010, el checklist final y el plan de la release 2.1.0.",
          "Buscar en los ADR, filtrar los riesgos que se materializaron y marcar los pasos del Go-Live."),
     ]),
+    ("18", "diciembre", "Proyecto final · rendimiento, mantenimiento, monitoreo y alta disponibilidad en la nube", []),
 ]
 
 # Piezas HTML que son versiones sucesivas de un mismo entregable: comparten identificador y forman un historial.
@@ -132,6 +133,8 @@ DOCUMENTOS = [
                                                                         "Semana 09/APF02/Informe APF2 - Ayni Bank.pdf"]),
     ("13", "apf3-informe", "Informe APF3 · Avance de Proyecto Final 3", ["Semana 13/APF03/Informe APF3 - Ayni Bank.docx",
                                                                         "Semana 13/APF03/Informe APF3 - Ayni Bank.pdf"]),
+    ("18", "proyecto-final-informe", "Informe del proyecto final", ["Semana 18/PROY/Informe Final - Ayni Bank.docx",
+                                                                  "Semana 18/PROY/Informe Final - Ayni Bank.pdf"]),
 ]
 
 # Qué cambió en las versiones que ya existían antes de que hubiera versionado (comparando los documentos).
