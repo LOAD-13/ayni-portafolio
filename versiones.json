@@ -409,6 +409,18 @@
    "nota": "Versión 3: capturas reales de la app, GitHub, SonarQube, JaCoCo y terminal; historial de PRs, tecnologías por punto y autoevaluación 20/20",
    "huella": "43d03df295c2f2cb",
    "archivos": {
+    "DOCX": "versiones/proyecto-final-informe/v3/proyecto-final-informe.docx",
+    "PDF": "versiones/proyecto-final-informe/v3/proyecto-final-informe.pdf"
+   }
+  },
+  {
+   "v": 4,
+   "clave": "documentos/semana-18/proyecto-final-informe",
+   "semana": "18",
+   "fecha": "2026-11-28",
+   "nota": "Fecha de la sustentación: lunes 30 de noviembre",
+   "huella": "47218c39e8d96bcd",
+   "archivos": {
     "DOCX": "documentos/semana-18/proyecto-final-informe.docx",
     "PDF": "documentos/semana-18/proyecto-final-informe.pdf"
    }
